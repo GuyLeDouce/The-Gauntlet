@@ -923,6 +923,17 @@ function buildUglyCityLobbyDescription(cfg, count, countdownMs) {
 
 function buildSurvivalLobbyEmbed(settings, count, countdownMs) {
   const cfg = normalizeSurvivalSettings(settings);
+  if (cfg.era_key === "naughty_list") {
+    const { lobby } = getSurvivalEraDefinition(cfg.era_key);
+    return new EmbedBuilder()
+      .setTitle(lobby.title)
+      .setDescription([
+        lobby.description,
+        buildSurvivalSetupParagraph(cfg, countdownMs),
+        `**${count}** Squig${count === 1 ? "" : "s"} at the party. Hit **Join** before the lights go down.`,
+      ].join("\n\n"))
+      .setColor(lobby.color);
+  }
   if (cfg.era_key === "squigwreck") {
     const era = getSurvivalEraDefinition("squigwreck");
     const lines = [
@@ -1586,7 +1597,12 @@ async function runSurvivalFromLobby(interaction, lobby) {
   await channel.send("Game starting now.");
 
   const startEmbed =
-    settings.era_key === "ugly_city"
+    settings.era_key === "naughty_list"
+      ? new EmbedBuilder()
+          .setTitle(getSurvivalEraDefinition(settings.era_key).start.title)
+          .setDescription(getSurvivalEraDefinition(settings.era_key).start.description)
+          .setColor(getSurvivalEraDefinition(settings.era_key).start.color)
+    : settings.era_key === "ugly_city"
       ? new EmbedBuilder()
           .setTitle("Squig Survival - The Rise of Ugly City")
           .setDescription(

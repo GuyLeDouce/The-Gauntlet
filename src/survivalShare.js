@@ -15,6 +15,7 @@ const FLAVOR = Object.freeze({
   movie_theater: ["I survived the screening and won Movie Theater!", "Finished {place} in Movie Theater. Didn't survive to the credits."],
   airport: ["Last passenger standing. I won Airport!", "Finished {place} in Airport. My Squig has been permanently delayed."],
   zombie_apocalypse: ["Outlived the outbreak. I won Zombie Apocalypse!", "Finished {place} in Zombie Apocalypse. The undead left a terrible review."],
+  naughty_list: ["Last name on the Naughty List. I survived Christmas!", "Finished {place} in The Naughty List Goes Live. Check the paper copy."],
 });
 function buildSurvivalShareText(result = {}) {
   const era = getSurvivalEraDefinition(normalizeEraKey(result.eraKey || "day_one"));

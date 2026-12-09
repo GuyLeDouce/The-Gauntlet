@@ -3106,6 +3106,7 @@ const UGLY_CITY_ERA = {
 };
 
 const { LOBBY_IMAGE_URL, normalizeEraKey } = require("./deathRace");
+const { NAUGHTY_LIST_ERA } = require("./naughtyList");
 
 const SQUIGWRECK_ERA = {
   key: "squigwreck",
@@ -3140,6 +3141,7 @@ const SURVIVAL_ERAS = {
   movie_theater: MOVIE_THEATER_ERA,
   airport: AIRPORT_ERA,
   zombie_apocalypse: ZOMBIE_APOCALYPSE_ERA,
+  naughty_list: NAUGHTY_LIST_ERA,
   // Placeholder until unique content is added.
   tbd: {
     ...DAY_ONE_ERA,

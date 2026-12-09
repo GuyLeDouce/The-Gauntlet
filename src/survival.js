@@ -14,6 +14,7 @@ const { buildSurvivalShareText } = require("./survivalShare");
 const { storyPlayer, renderedStoryPlayer } = require("./survivalPlayer");
 const { sendSurvivalMilestone } = require("./milestoneRetention");
 const { addSurvivalArtCredit } = require("./survivalArtCredit");
+const { createNaughtyListStory, splitEmbedLines } = require("./naughtyList");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -610,22 +611,11 @@ async function buildDisplayNameMap(client, guildId, userIds) {
   }
 
   if (guild) {
-    try {
-      const members = await guild.members.fetch({ user: unique });
-      for (const [id, member] of members) {
-        const name =
-          member.nickname ||
-          member.user.displayName ||
-          member.user.globalName ||
-          member.user.username ||
-          `User-${id}`;
-        map.set(id, name);
-      }
-    } catch {
-      for (const id of unique) {
-        if (map.has(id)) continue;
-        try {
-          const member = await guild.members.fetch(id);
+    for (let offset = 0; offset < unique.length; offset += 100) {
+      const ids = unique.slice(offset, offset + 100);
+      try {
+        const members = await guild.members.fetch({ user: ids });
+        for (const [id, member] of members) {
           const name =
             member.nickname ||
             member.user.displayName ||
@@ -633,7 +623,21 @@ async function buildDisplayNameMap(client, guildId, userIds) {
             member.user.username ||
             `User-${id}`;
           map.set(id, name);
-        } catch {}
+        }
+      } catch {
+        for (const id of ids) {
+          if (map.has(id)) continue;
+          try {
+            const member = await guild.members.fetch(id);
+            const name =
+              member.nickname ||
+              member.user.displayName ||
+              member.user.globalName ||
+              member.user.username ||
+              `User-${id}`;
+            map.set(id, name);
+          } catch {}
+        }
       }
     }
   }
@@ -1030,6 +1034,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const defaultEraDefinition = getSurvivalEraDefinition("day_one");
   const eraDefinition = getSurvivalEraDefinition(normalizedSettings.era_key);
   const eraLabel = normalizedSettings.era || eraDefinition.label;
+  const naughtyListStory = eraDefinition.key === "naughty_list" ? createNaughtyListStory() : null;
   const creatorChaosActive = Boolean(normalizedSettings.creator_chaos);
   const useEraLockedImagesOnly = Boolean(eraDefinition.useEraLockedImagesOnly);
 
@@ -1493,6 +1498,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
       activeRunAtStart.reviveAttemptsByMilestone = new Map();
     }
     const lines = [];
+    const defeats = [];
+    const startingCount = alive.length;
     const killsThisRound = creatorChaosActive
       ? 1
       : Math.max(1, Math.floor(alive.length / 3));
@@ -1521,7 +1528,13 @@ async function runSurvival(channel, playerIds, settings = {}) {
       const category = cryptoRandomInt(3);
       let text;
 
-      if (category === 0) {
+      if (naughtyListStory) {
+        const actorId = pick(alive);
+        const sabotage = category === 2;
+        defeats.push({ actorId, victimId, sabotage });
+        if (sabotage && gameId) await survivalStore.addElimination(gameId, actorId, 1);
+        continue;
+      } else if (category === 0) {
         // Hiding spot
         text = format(pick(hidingSpots), victimId, null, storyNameOf);
       } else if (category === 1) {
@@ -1568,6 +1581,49 @@ async function runSurvival(channel, playerIds, settings = {}) {
       // ✨ Revival line (emphasized)
       lines.push("🌟 **RESURRECTION!**");
       lines.push(`✨ **${resurrectionText}**`);
+    }
+
+    if (naughtyListStory) {
+      const remaining = alive.length;
+      const round = naughtyListStory.round({
+        milestone, startingCount, entered: uniquePlayers.length,
+        remaining, defeats, labelOf: storyNameOf,
+      });
+      const finalists = remaining === 2
+        ? [`**Final two:** ${alive.map(storyNameOf).join(" and ")}`]
+        : [];
+      const pages = splitEmbedLines([...round.lines, ...lines, ...finalists], 6);
+      const title = `${round.title} · Round ${milestone}`;
+      const statusRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
+          .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
+      );
+      updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
+      for (const [index, description] of pages.entries()) {
+        const lastPage = index === pages.length - 1;
+        const embed = new EmbedBuilder()
+          .setTitle(pages.length > 1 ? `${title} · ${index + 1}/${pages.length}` : title)
+          .setDescription(description)
+          .setColor(eraDefinition.start.color);
+        if (lastPage) embed.setFooter({
+          text: `${remaining} Squig${remaining === 1 ? "" : "s"} Remaining`,
+        });
+        if (index === 0 && activeRunState.stageImagePool.length) {
+          const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
+          if (imageUrl) {
+            embed.setImage(imageUrl);
+            addSurvivalArtCredit(embed, await awardSurvivalImageUse(channel, activeRunState, imageUrl));
+          }
+        }
+        await sendSurvivalMilestone(channel, {
+          embeds: [embed],
+          components: lastPage && remaining > 1 ? [statusRow] : [],
+          allowedMentions: { parse: [] },
+        }, activeRunState, eraDefinition);
+      }
+      milestone += 1;
+      if (alive.length > 1) await sleep(MILESTONE_PAUSE_MS);
+      continue;
     }
 
     // --- LORE-ONLY LINES ---
@@ -1743,11 +1799,14 @@ async function runSurvival(channel, playerIds, settings = {}) {
     return `${prefix} - ${nameOf(id)}`;
   });
 
-  const standingsEmbed = new EmbedBuilder()
-    .setTitle("Squig Survival - Final Standings")
-    .setDescription(lbLines.join("\n"))
+  const standingsPages = splitEmbedLines(lbLines);
+  const standingsEmbeds = standingsPages.map((description, index) => new EmbedBuilder()
+    .setTitle(standingsPages.length === 1 ? "Squig Survival - Final Standings" :
+      `Squig Survival - Final Standings · ${index + 1}/${standingsPages.length}`)
+    .setDescription(description)
     .setColor(0xf1c40f)
-    .setFooter({ text: "Only one Squig ever really makes it..." });
+    .setFooter({ text: "Only one Squig ever really makes it..." }));
+  const [standingsEmbed, ...remainingStandings] = standingsEmbeds;
 
   const podiumBuffer = normalizedSettings.test_mode
     ? null
@@ -1766,6 +1825,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
       embeds: [standingsEmbed],
     });
   }
+  for (const embed of remainingStandings) await channel.send({ embeds: [embed] });
 
   if (normalizedSettings.test_mode) {
     await channel.send({
