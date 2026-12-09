@@ -943,6 +943,12 @@ function format(template, victimId, killerId, nameOf) {
     .replace(/{killer}/g, killerName);
 }
 
+async function setStandardSurvivalRoundImage(channel, run, embed, imageUrl) {
+  if (!imageUrl) return;
+  embed.setImage(imageUrl);
+  addSurvivalArtCredit(embed, await awardSurvivalImageUse(channel, run, imageUrl));
+}
+
 function isChapterStoryEra(eraDefinition) {
   return eraDefinition?.mode === "chapter_story";
 }
@@ -1610,10 +1616,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
         });
         if (index === 0 && activeRunState.stageImagePool.length) {
           const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
-          if (imageUrl) {
-            embed.setImage(imageUrl);
-            addSurvivalArtCredit(embed, await awardSurvivalImageUse(channel, activeRunState, imageUrl));
-          }
+          await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
         }
         await sendSurvivalMilestone(channel, {
           embeds: [embed],
@@ -1670,10 +1673,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     } else if (activeRunState.stageImagePool.length) {
       imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
     }
-    if (imageUrl) {
-      embed.setImage(imageUrl);
-      addSurvivalArtCredit(embed, await awardSurvivalImageUse(channel, activeRunState, imageUrl));
-    }
+    await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
 
     const baseDesc = stage.flavor ? `_${stage.flavor}_\n` : "";
     const buildDesc = (count) => {
