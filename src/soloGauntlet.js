@@ -32,7 +32,7 @@ const {
 
 const { Store } = require("./db");
 const { survivalPass } = require("./survivalPass");
-const { adminPassButton, handlePassVerification } = require("./survivalPassAdmin");
+const { adminPassButton, passReviewRow, handlePassVerification } = require("./survivalPassAdmin");
 const { passButton, passPanel, validConfirmation, purchaseText } = require("./survivalPassPanel");
 
 const {
@@ -1154,8 +1154,9 @@ async function handleSurvivalPassButton(interaction) {
           content: "<@" + SURVIVAL_PASS_REVIEW_ADMIN_ID + "> **Survival Pass payment needs verification**\n" +
             "Buyer: <@" + interaction.user.id + "> (" + interaction.user.id + ")\n" +
             "Amount: **2,500 $CHARM**\nPurchase reference:\n```\n" + result.id + "\n```\n" +
-            "Confirm receipt in DRIP, then use **Admin: verify paid purchase** in the Survival Pass panel. " +
+            "Confirm receipt in DRIP Transactions, then press **Verify Payment** and record the payment evidence. " +
             "No automatic transfer retry will be attempted.",
+          components: [passReviewRow(result.id)],
           allowedMentions: { parse: [], users: [SURVIVAL_PASS_REVIEW_ADMIN_ID] },
         });
       } catch (error) {

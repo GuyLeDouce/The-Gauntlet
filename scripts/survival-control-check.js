@@ -18,6 +18,7 @@ let passIds = [];
 let failPassRead = false;
 let passStatus = null;
 let passBuy = async () => ({ kind: "failed", id: "test" });
+let passApprove = () => assert.fail("unexpected purchase approval");
 let failLobbyWrite = false;
 let eraRolls = 0;
 const publicMessages = [];
@@ -52,6 +53,7 @@ function loadController() {
       if (name === "./survivalPass") return { survivalPass: {
         entrants: async () => { if (failPassRead) throw Error("pass DB unavailable"); return [...passIds]; }, status: async () => passStatus,
         buy: (...args) => passBuy(...args),
+        approve: (...args) => passApprove(...args),
       } };
       if (["./survivalPassPanel", "./survivalPassAdmin"].includes(name)) return localRequire(name);
       if (name === "./survivalEraSelection") {
@@ -333,6 +335,10 @@ async function main() {
     assert.ok(alert.content.includes(p3),"reviewer can identify the buyer");
     assert.ok(alert.content.includes("2,500 $CHARM"));
     assert.equal(JSON.stringify(alert.allowedMentions),JSON.stringify({parse:[],users:["826581856400179210"]}));
+    const [drip, verify] = alert.components[0].toJSON().components;
+    assert.equal(drip.url,"https://app.drip.re/admin/points/678ba360c66825396e545b37?tab=transactions");
+    assert.equal(verify.label,"Verify Payment");
+    assert.equal(verify.custom_id,"survive:pass:admin:verify:"+reviewReference);
   }
   // Discord failures must not replace the payment result or submit another transfer.
   let reviewBuyCalls = 0;
@@ -349,6 +355,36 @@ async function main() {
   await reviewController.handleInteractionCreate(memberPicker);
   assert.equal(memberPicker.responses[0].toJSON().custom_id,"survive:pass:admin:grant:"+p3,
     "real router handles the admin user picker");
+
+  passIds = [];
+  const reviewLobby = (await reviewController.test.openSurvivalLobby(channel,"admin",{type:"team_start"})).lobby;
+  const verifyId = alerts[0].components[0].toJSON().components[1].custom_id;
+  const deniedButton = interaction("button",verifyId,false);
+  await reviewController.handleInteractionCreate(deniedButton);
+  assert.match(deniedButton.responses[0].content,/Only server admins/);
+  const verifyButton = interaction("button",verifyId);
+  await reviewController.handleInteractionCreate(verifyButton);
+  const modal = verifyButton.responses[0].toJSON();
+  assert.deepEqual(modal.components.flatMap(row => row.components.map(field => field.custom_id)),["evidence"]);
+  const deniedSubmit = interaction("modal",modal.custom_id,false);
+  await reviewController.handleInteractionCreate(deniedSubmit);
+  assert.match(deniedSubmit.responses[0].content,/Only server admins/);
+  const approval = interaction("modal",modal.custom_id);
+  approval.fields = {getTextInputValue(key) {
+    assert.equal(key,"evidence","the purchase reference comes from the alert");
+    return "Receipt checked in DRIP";
+  }};
+  passApprove = async (...args) => {
+    assert.deepEqual(args,[reviewReference,"guild","admin","Receipt checked in DRIP"]);
+    passIds = [p3];
+    return {user_id:p3,expires_at:new Date(Date.now()+7*86400000)};
+  };
+  await reviewController.handleInteractionCreate(approval);
+  assert.equal(approval.responses[0].flags,64);
+  assert.match(approval.responses.at(-1).content,/Payment verified/);
+  assert.equal(reviewLobby.joined.has(p3),true,"alert approval enrolls the buyer in the existing lobby");
+  assert.ok(persistedLobby.joined_ids.includes(p3));
+  reviewController.test.clearSurvivalLobby();
   console.log("Survival control center checks passed.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
