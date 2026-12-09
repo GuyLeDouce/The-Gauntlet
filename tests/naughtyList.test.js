@@ -69,7 +69,7 @@ for (const entered of [5, 20, 150, 301]) {
     assert.match(panels[0].title, /^The List Goes Live · Round 1/);
     assert.match(panels[0].description, /steals the Squig Elves’ evidence stamp/);
     assert.equal(panels.filter(panel => /^Final Round ·/.test(panel.title)).length, 1);
-    assert.match(panels.at(-1).description, /Squig Santa closes the ledger/);
+    assert.match(panels.at(-1).description, /Tampering with the Naughty List.*closes the book/);
     assert.equal(panels.at(-1).footer.text, "1 Squig Remaining");
     assert.equal(panels.filter(panel => panel.footer?.text === "2 Squigs Remaining").length, 1);
 
