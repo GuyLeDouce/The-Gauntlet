@@ -67,7 +67,7 @@ for (const entered of [5, 20, 150, 301]) {
     const embeds = await play(entered);
     const panels = embeds.filter(embed => / · Round \d+/.test(embed.title));
     assert.match(panels[0].title, /^The List Goes Live · Round 1/);
-    assert.match(panels[0].description, /yanks the Naughty List from the printer/);
+    assert.match(panels[0].description, /steals the Squig Elves’ evidence stamp/);
     assert.equal(panels.filter(panel => /^Final Round ·/.test(panel.title)).length, 1);
     assert.match(panels.at(-1).description, /Squig Santa closes the ledger/);
     assert.equal(panels.at(-1).footer.text, "1 Squig Remaining");
@@ -81,6 +81,10 @@ for (const entered of [5, 20, 150, 301]) {
     for (const panel of panels) {
       assert.ok(panel.description.split("\n").length <= 6);
       assert.doesNotMatch(panel.description, /\{(?:killer|victim)\}/);
+      for (const line of panel.description.split("\n").filter(line => line.startsWith("☠️"))) {
+        assert.match(line, /^☠️ \| \*\*\*Squig \d+ .*?\*\*\*.*\*\*\*~~Squig \d+ .*?~~\*\*\*/);
+        assert.doesNotMatch(line, /ducks and tumbles/);
+      }
     }
     const standings = embeds.filter(embed => embed.title.startsWith("Squig Survival - Final Standings"));
     assert.equal(standings.flatMap(page => page.description.split("\n")).length, entered);

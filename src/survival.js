@@ -1040,7 +1040,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const defaultEraDefinition = getSurvivalEraDefinition("day_one");
   const eraDefinition = getSurvivalEraDefinition(normalizedSettings.era_key);
   const eraLabel = normalizedSettings.era || eraDefinition.label;
-  const naughtyListStory = eraDefinition.key === "naughty_list" ? createNaughtyListStory() : null;
+  const naughtyListStory = eraDefinition.key === "naughty_list" ? createNaughtyListStory(shuffle) : null;
   const creatorChaosActive = Boolean(normalizedSettings.creator_chaos);
   const useEraLockedImagesOnly = Boolean(eraDefinition.useEraLockedImagesOnly);
 
@@ -1536,9 +1536,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
 
       if (naughtyListStory) {
         const actorId = pick(alive);
-        const sabotage = category === 2;
-        defeats.push({ actorId, victimId, sabotage });
-        if (sabotage && gameId) await survivalStore.addElimination(gameId, actorId, 1);
+        defeats.push({ actorId, victimId });
+        if (category === 2 && gameId) await survivalStore.addElimination(gameId, actorId, 1);
         continue;
       } else if (category === 0) {
         // Hiding spot
