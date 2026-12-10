@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
+const { Collection } = require("discord.js");
 
 // Exercise the real interaction router and Discord builders without Discord/DB side effects.
 const sourcePath = path.join(__dirname, "../src/soloGauntlet.js");
@@ -22,12 +23,20 @@ let passApprove = () => assert.fail("unexpected purchase approval");
 let failLobbyWrite = false;
 let eraRolls = 0;
 const publicMessages = [];
+const publicEdits = [];
 const timers = [];
 const channel = {
   id: "channel", guildId: "guild",
   async send(payload) {
     publicMessages.push(payload);
-    return { id: `message-${publicMessages.length}`, channel, async edit() {} };
+    const attachments = new Collection((payload.files || []).map(file => [file.name, { name: file.name }]));
+    return {
+      id: `message-${publicMessages.length}`, channel, attachments,
+      async edit(updated) {
+        publicEdits.push(updated);
+        for (const file of updated.files || []) attachments.set(file.name, { name: file.name });
+      },
+    };
   },
 };
 const Store = {
@@ -55,7 +64,7 @@ function loadController() {
         buy: (...args) => passBuy(...args),
         approve: (...args) => passApprove(...args),
       } };
-      if (["./survivalPassPanel", "./survivalPassAdmin"].includes(name)) return localRequire(name);
+      if (["./survivalPassPanel", "./survivalPassAdmin", "./naughtyListArt"].includes(name)) return localRequire(name);
       if (name === "./survivalEraSelection") {
         const helpers = localRequire(name);
         return { ...helpers, chooseLobbyEra: settings => helpers.chooseLobbyEra(settings, max => eraRolls++ % max) };
@@ -83,6 +92,7 @@ function loadController() {
       openSurvivalLobby,
       startSurvivalFromLobby,
       syncSurvivalPassEntries,
+      refreshSurvivalLobby,
     };`, context, { filename: sourcePath });
   return context.module.exports;
 }
@@ -385,6 +395,24 @@ async function main() {
   assert.equal(reviewLobby.joined.has(p3),true,"alert approval enrolls the buyer in the existing lobby");
   assert.ok(persistedLobby.joined_ids.includes(p3));
   reviewController.test.clearSurvivalLobby();
+
+  passIds = [];
+  const christmasController = loadController();
+  const christmasLobby = (await christmasController.test.openSurvivalLobby(channel, "admin", {
+    type: "team_start", era_key: "naughty_list",
+  })).lobby;
+  const lobbyArt = publicMessages.find(payload => payload.files?.some(file => file.name === "01-lobby-open.webp"));
+  assert.equal(lobbyArt.embeds[0].toJSON().image.url, "attachment://01-lobby-open.webp");
+  await christmasController.test.refreshSurvivalLobby(christmasLobby);
+  assert.equal(publicEdits.at(-1).files, undefined, "updates retain the original upload");
+  assert.equal(publicEdits.at(-1).embeds[0].toJSON().image.url, "attachment://01-lobby-open.webp");
+  christmasLobby.join_message.attachments.clear();
+  await christmasController.test.refreshSurvivalLobby(christmasLobby);
+  assert.equal(publicEdits.at(-1).files[0].name, "01-lobby-open.webp", "older lobbies receive the missing artwork");
+  christmasLobby.joined.add(p1);
+  await christmasController.test.startSurvivalFromLobby(null, christmasLobby);
+  const startArt = publicMessages.find(payload => payload.files?.some(file => file.name === "02-game-start.webp"));
+  assert.equal(startArt.embeds[0].toJSON().image.url, "attachment://02-game-start.webp");
   console.log("Survival control center checks passed.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

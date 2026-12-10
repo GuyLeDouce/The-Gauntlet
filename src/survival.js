@@ -15,6 +15,7 @@ const { storyPlayer, renderedStoryPlayer } = require("./survivalPlayer");
 const { sendSurvivalMilestone } = require("./milestoneRetention");
 const { addSurvivalArtCredit } = require("./survivalArtCredit");
 const { createNaughtyListStory, naughtyListRoundDelay, splitEmbedLines } = require("./naughtyList");
+const { ROUND_ART, WINNER_ART, naughtyListArtPayload } = require("./naughtyListArt");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -1080,7 +1081,11 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const fallbackStageImages = useEraLockedImagesOnly
     ? []
     : Array.from(new Set(SHARED_FALLBACK_STAGE_IMAGES));
-  const mergedStageImages = [...new Set([...fallbackStageImages, ...dbImageUrls])];
+  const mergedStageImages = [...new Set([
+    ...fallbackStageImages,
+    ...(isNaughtyList ? ROUND_ART : []),
+    ...dbImageUrls,
+  ])];
   const reviveSuccessImages = reviveSuccessImageRows
     .map((r) => r.image_url)
     .filter(Boolean);
@@ -1526,13 +1531,14 @@ async function runSurvival(channel, playerIds, settings = {}) {
         .setColor(eraDefinition.start.color)
         .setFooter({ text: `${alive.length} Squig${alive.length === 1 ? "" : "s"} still to check` });
       const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
-      await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
+      const bundledArt = ROUND_ART.includes(imageUrl);
+      if (!bundledArt) await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
       const statusRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
           .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
       );
       await sendSurvivalMilestone(channel, {
-        embeds: [embed],
+        ...(bundledArt ? naughtyListArtPayload(embed, imageUrl, channel) : { embeds: [embed] }),
         components: alive.length > 1 ? [statusRow] : [],
         allowedMentions: { parse: [] },
       }, activeRunState, eraDefinition);
@@ -1765,11 +1771,12 @@ async function runSurvival(channel, playerIds, settings = {}) {
 
   if (isNaughtyList) {
     const pot = resolveSurvivalPrizePool(uniquePlayers.length, normalizedSettings).finalPrizePool;
+    const embed = new EmbedBuilder()
+      .setTitle("🎄 The Nice List")
+      .setDescription(`**${storyNameOf(winnerId)}** is the only Squig on the Nice List.\n**Winner’s pot: ${pot.toLocaleString("en-US")} $CHARM.**`)
+      .setColor(0x2ecc71);
     await channel.send({
-      embeds: [new EmbedBuilder()
-        .setTitle("🎄 The Nice List")
-        .setDescription(`**${storyNameOf(winnerId)}** is the only Squig on the Nice List.\n**Winner’s pot: ${pot.toLocaleString("en-US")} $CHARM.**`)
-        .setColor(0x2ecc71)],
+      ...naughtyListArtPayload(embed, WINNER_ART, channel),
       allowedMentions: { parse: [] },
     });
   } else if (normalizedSettings.era_key === "squigwreck") {
