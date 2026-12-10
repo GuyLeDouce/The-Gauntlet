@@ -8,6 +8,8 @@ const { createRequire } = require("node:module");
 const { getSurvivalEraDefinition } = require("../src/survivalEras");
 const { chooseLobbyEra } = require("../src/survivalEraSelection");
 const { createNaughtyListStory } = require("../src/naughtyList");
+const { ROUND_ART, WINNER_ART, naughtyListArtPayload } = require("../src/naughtyListArt");
+const { EmbedBuilder } = require("discord.js");
 
 const sourcePath = require.resolve("../src/survival");
 const source = fs.readFileSync(sourcePath, "utf8");
@@ -138,6 +140,7 @@ for (const [entered, pace] of [[1, 4000], [5, 4000], [20, 4000], [60, 2000], [15
     assert.deepEqual(delays, Array(Math.max(0, entered - 2)).fill(pace));
     const niceLists = embeds.filter(embed => /The Nice List$/.test(embed.title));
     assert.equal(niceLists.length, 1);
+    assert.equal(niceLists[0].image.url, `attachment://${WINNER_ART}`);
     assert.match(niceLists[0].description, /Squig 1 .*is the only Squig on the Nice List/);
     assert.equal(eliminated.has("1"), false);
     const standings = embeds.filter(embed => embed.title.startsWith("Squig Survival - Final Standings"));
@@ -180,4 +183,29 @@ test("winner takes the full pot and a blocked consolation transfer does not hold
   assert.match(getShareData("game-50", ids[0]).result.shareText, /only Squig on the Nice List/);
   assert.equal(getShareData("game-50", deaths[0]).result.payout, 0);
   assert.match(getShareData("game-50", deaths[1]).result.shareText, /200 \$CHARM won for being naughty/);
+});
+
+test("round panels use every artwork in the rotation before reshuffling", async () => {
+  const { posts } = await play(43);
+  const uploads = posts.filter(post => post.files?.[0]?.name?.startsWith("round-"));
+  assert.equal(uploads.length, 42);
+  for (const post of uploads) {
+    const file = post.files[0];
+    assert.equal(post.embeds[0].toJSON().image.url, `attachment://${file.name}`);
+    assert.ok(fs.statSync(file.attachment).size > 0);
+  }
+  for (const start of [0, 20]) {
+    assert.deepEqual(new Set(uploads.slice(start, start + 20).map(post => post.files[0].name)), new Set(ROUND_ART));
+  }
+});
+
+test("channels without Attach Files can still render the round text", () => {
+  const embed = new EmbedBuilder().setTitle("List Check");
+  const payload = naughtyListArtPayload(embed, ROUND_ART[0], {
+    client: { user: { id: "bot" } },
+    permissionsFor: () => ({ has: () => false }),
+  });
+  assert.equal(payload.embeds[0].toJSON().title, "List Check");
+  assert.equal(payload.embeds[0].toJSON().image, undefined);
+  assert.equal(payload.files, undefined);
 });

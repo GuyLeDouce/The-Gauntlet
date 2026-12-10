@@ -63,6 +63,7 @@ const {
   handleSurvivalImagePromptButton,
 } = require("./survival");
 const { SURVIVAL_ERAS, getSurvivalEraDefinition } = require("./survivalEras");
+const { LOBBY_ART, START_ART, naughtyListArtPayload } = require("./naughtyListArt");
 const { normalizeEraKey } = require("./deathRace");
 const { normalizeEraPool, describeEraPool, chooseLobbyEra } = require("./survivalEraSelection");
 const { sendSquigwreckStartVideo } = require("./squigwreckMedia");
@@ -1083,11 +1084,17 @@ function withSurvivalEntryLock(lobby, action) {
   return result;
 }
 
-async function refreshSurvivalLobby(lobby) {
+async function refreshSurvivalLobby(lobby, components) {
   if (lobby.game_status !== "lobby") return;
   const remaining = lobby.countdown_end ? lobby.countdown_end - Date.now() : undefined;
+  const embed = buildSurvivalLobbyEmbed(lobby.settings, lobby.joined.size, remaining);
+  const message = lobby.join_message;
+  const payload = lobby.settings?.era_key === "naughty_list"
+    ? naughtyListArtPayload(embed, LOBBY_ART, message.channel, message)
+    : { embeds: [embed] };
   await lobby.join_message.edit({
-    embeds: [buildSurvivalLobbyEmbed(lobby.settings, lobby.joined.size, remaining)],
+    ...payload,
+    ...(components?.length ? { components } : {}),
   }).catch(() => {});
 }
 
@@ -1246,7 +1253,9 @@ async function openSurvivalLobby(channel, createdBy, settings, options = {}) {
     );
 
     const joinMessage = await channel.send({
-      embeds: [joinEmbed],
+      ...(cfg.era_key === "naughty_list"
+        ? naughtyListArtPayload(joinEmbed, LOBBY_ART, channel)
+        : { embeds: [joinEmbed] }),
       components: [joinRow, submitImagesRow],
     });
 
@@ -1346,12 +1355,7 @@ function setupSurvivalCountdown(lobby, channel) {
     const remaining = lobby.countdown_end - Date.now();
     if (remaining <= 0) return;
     try {
-      const updated = buildSurvivalLobbyEmbed(
-        lobby.settings || { era: lobby.era, pool_increment: lobby.pool_increment },
-        lobby.joined.size,
-        remaining
-      );
-      await lobby.join_message.edit({ embeds: [updated] });
+      await refreshSurvivalLobby(lobby);
     } catch {}
   }, 15_000);
 }
@@ -1375,12 +1379,7 @@ async function triggerSurvivalPlayerCountCountdown(lobby, channel) {
   lobby.countdown_end = Date.now() + SURVIVAL_PLAYER_COUNT_START_DELAY_MS;
 
   try {
-    const updated = buildSurvivalLobbyEmbed(
-      cfg,
-      lobby.joined.size,
-      lobby.countdown_end - Date.now()
-    );
-    await lobby.join_message.edit({ embeds: [updated] });
+    await refreshSurvivalLobby(lobby);
   } catch {}
 
   await persistSurvivalLobby(lobby);
@@ -1475,12 +1474,6 @@ async function initSurvivalLobby(client) {
     };
 
     await syncSurvivalPassEntries(survivalLobby, channel);
-    const remaining = countdownEnd ? countdownEnd - Date.now() : undefined;
-    const updated = buildSurvivalLobbyEmbed(
-      survivalLobby.settings,
-      survivalLobby.joined.size,
-      remaining
-    );
     const components = joinMessage.components?.map(row => ActionRowBuilder.from(row));
     if (components?.length && !components.some(row => row.components.some(button =>
       button.data?.custom_id === "survive:pass"))) {
@@ -1488,7 +1481,7 @@ async function initSurvivalLobby(client) {
       if (row) row.addComponents(passButton());
       else if (components.length < 5) components.push(new ActionRowBuilder().addComponents(passButton()));
     }
-    await joinMessage.edit({ embeds: [updated], ...(components?.length ? { components } : {}) });
+    await refreshSurvivalLobby(survivalLobby, components);
 
     setupSurvivalCountdown(survivalLobby, channel);
     await triggerSurvivalPlayerCountCountdown(survivalLobby, channel);
@@ -1680,7 +1673,9 @@ async function runSurvivalFromLobby(interaction, lobby) {
           .setImage("http://gifs.squigs.io/gifs/v-bullish-fly.gif")
           .setColor(0x2ecc71);
 
-  await channel.send({ embeds: [startEmbed] });
+  await channel.send(settings.era_key === "naughty_list"
+    ? naughtyListArtPayload(startEmbed, START_ART, channel)
+    : { embeds: [startEmbed] });
 
   // For Squigwreck, add the playable racing intro before the first milestone.
   // Other eras still post their original start announcements unchanged.
