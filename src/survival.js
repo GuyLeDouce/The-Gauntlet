@@ -1255,55 +1255,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     return;
   }
 
-  if (isNaughtyList) {
-    const nextVerdict = createNaughtyListStory(shuffle, cryptoRandomInt);
-    const checkOrder = shuffle(alive);
-    const roundDelay = naughtyListRoundDelay(uniquePlayers.length);
-    while (alive.length > 1) {
-      const milestone = eliminated.length + 1;
-      activeRunState.currentMilestone = milestone;
-      const userId = checkOrder.pop();
-      alive.splice(alive.indexOf(userId), 1);
-      eliminated.push(userId);
-      updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
-      if (gameId) await survivalStore.addDeath(gameId, userId, 1);
-
-      const verdict = nextVerdict();
-      const roundTitle = alive.length === 1 ? "Final Check" : milestone === 1 ? "First Check" : "List Check";
-      const embed = new EmbedBuilder()
-        .setTitle(`📜 ${roundTitle} · Round ${milestone}`)
-        .setDescription([
-          `**Squig Santa calls ${storyNameOf(userId)}.**`,
-          `“${verdict.reason}”`,
-          `**${verdict.label}.** You’re out. ${verdict.rewardText} **${verdict.amount} $CHARM**.`,
-        ].join("\n"))
-        .setColor(eraDefinition.start.color)
-        .setFooter({ text: `${alive.length} Squig${alive.length === 1 ? "" : "s"} still to check` });
-      const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
-      await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
-      const statusRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
-          .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
-      );
-      await sendSurvivalMilestone(channel, {
-        embeds: [embed],
-        components: alive.length > 1 ? [statusRow] : [],
-        allowedMentions: { parse: [] },
-      }, activeRunState, eraDefinition);
-      if (!normalizedSettings.test_mode) {
-        // Pay each published verdict once, in order, without delaying the next panel.
-        naughtyListQueue = naughtyListQueue.then(async () => {
-          if (await sendNaughtyListReward(channel, { userId, gameId, runKey, milestone, verdict })) {
-            naughtyListRewards.paid.set(userId, verdict.amount);
-            naughtyListRewards.total += verdict.amount;
-          } else {
-            naughtyListRewards.unconfirmed += 1;
-          }
-        });
-      }
-      if (alive.length > 1) await sleep(roundDelay);
-    }
-  } else if (normalizedSettings.era_key === "squigwreck") {
+  if (normalizedSettings.era_key === "squigwreck") {
     // The normal lobby supplies the actual player count. The 60 scripts are a
     // reusable story library, never a required lobby size or fixed race length.
     let lap = 1;
@@ -1548,6 +1500,54 @@ async function runSurvival(channel, playerIds, settings = {}) {
       updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
       chapterNumber += 1;
       await sleep(MILESTONE_PAUSE_MS);
+    }
+  } else if (isNaughtyList) {
+    const nextVerdict = createNaughtyListStory(shuffle, cryptoRandomInt);
+    const checkOrder = shuffle(alive);
+    const roundDelay = naughtyListRoundDelay(uniquePlayers.length);
+    while (alive.length > 1) {
+      const milestone = eliminated.length + 1;
+      activeRunState.currentMilestone = milestone;
+      const userId = checkOrder.pop();
+      alive.splice(alive.indexOf(userId), 1);
+      eliminated.push(userId);
+      updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
+      if (gameId) await survivalStore.addDeath(gameId, userId, 1);
+
+      const verdict = nextVerdict();
+      const roundTitle = alive.length === 1 ? "Final Check" : milestone === 1 ? "First Check" : "List Check";
+      const embed = new EmbedBuilder()
+        .setTitle(`📜 ${roundTitle} · Round ${milestone}`)
+        .setDescription([
+          `**Squig Santa calls ${storyNameOf(userId)}.**`,
+          `“${verdict.reason}”`,
+          `**${verdict.label}.** You’re out. ${verdict.rewardText} **${verdict.amount} $CHARM**.`,
+        ].join("\n"))
+        .setColor(eraDefinition.start.color)
+        .setFooter({ text: `${alive.length} Squig${alive.length === 1 ? "" : "s"} still to check` });
+      const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
+      await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
+      const statusRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
+          .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
+      );
+      await sendSurvivalMilestone(channel, {
+        embeds: [embed],
+        components: alive.length > 1 ? [statusRow] : [],
+        allowedMentions: { parse: [] },
+      }, activeRunState, eraDefinition);
+      if (!normalizedSettings.test_mode) {
+        // Pay each published verdict once, in order, without delaying the next panel.
+        naughtyListQueue = naughtyListQueue.then(async () => {
+          if (await sendNaughtyListReward(channel, { userId, gameId, runKey, milestone, verdict })) {
+            naughtyListRewards.paid.set(userId, verdict.amount);
+            naughtyListRewards.total += verdict.amount;
+          } else {
+            naughtyListRewards.unconfirmed += 1;
+          }
+        });
+      }
+      if (alive.length > 1) await sleep(roundDelay);
     }
   } else {
   let milestone = 1;
