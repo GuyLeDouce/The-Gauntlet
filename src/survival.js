@@ -14,7 +14,7 @@ const { buildSurvivalShareText } = require("./survivalShare");
 const { storyPlayer, renderedStoryPlayer } = require("./survivalPlayer");
 const { sendSurvivalMilestone } = require("./milestoneRetention");
 const { addSurvivalArtCredit } = require("./survivalArtCredit");
-const { createNaughtyListStory, splitEmbedLines } = require("./naughtyList");
+const { createNaughtyListStory, naughtyListRoundDelay, splitEmbedLines } = require("./naughtyList");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -23,7 +23,7 @@ const {
   chooseSquigwreckBroadcast,
   squigwreckChampionDescription,
 } = require("./squigwreckPresentation");
-const { rewardCharmAmount, logCharmReward } = require("./drip");
+const { rewardCharmAmount, logCharmReward, DRIP_LOG_CHANNEL_ID } = require("./drip");
 const { imageStore } = require("./imageStore");
 const { survivalStore } = require("./survivalStore");
 const {
@@ -454,6 +454,11 @@ async function handlePublicReviveCommand(message) {
 
   const run = activeSurvivalRuns.get(channelId);
   if (!run || run.ended) return false;
+
+  if (run.eraKey === "naughty_list") {
+    await message.channel.send("Squig Santa’s verdict is final. !revive is off for this era.");
+    return true;
+  }
 
   // These eras only allow storyline revives; keep their automatic revive rules intact.
   if (run.eraKey === "squigwreck" || run.eraKey === "ugly_city") {
@@ -1040,7 +1045,9 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const defaultEraDefinition = getSurvivalEraDefinition("day_one");
   const eraDefinition = getSurvivalEraDefinition(normalizedSettings.era_key);
   const eraLabel = normalizedSettings.era || eraDefinition.label;
-  const naughtyListStory = eraDefinition.key === "naughty_list" ? createNaughtyListStory(shuffle) : null;
+  const isNaughtyList = eraDefinition.key === "naughty_list";
+  let naughtyListQueue = Promise.resolve();
+  const naughtyListRewards = { paid: new Map(), total: 0, unconfirmed: 0 };
   const creatorChaosActive = Boolean(normalizedSettings.creator_chaos);
   const useEraLockedImagesOnly = Boolean(eraDefinition.useEraLockedImagesOnly);
 
@@ -1130,7 +1137,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     channelId: channel.id,
     gameId,
     eraKey: normalizedSettings.era_key,
-    revivesEnabled: normalizedSettings.revives_enabled,
+    revivesEnabled: !isNaughtyList && normalizedSettings.revives_enabled,
     joinedIds: uniquePlayers,
     joined: new Set(uniquePlayers),
     aliveIds: alive,
@@ -1175,7 +1182,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     : defaultEraDefinition.milestoneStages || [];
 
   // One player = instant win embed
-  if (alive.length === 1) {
+  if (alive.length === 1 && !isNaughtyList) {
     const payouts = calculateSurvivalPayouts(
       uniquePlayers,
       [alive[0]],
@@ -1248,7 +1255,55 @@ async function runSurvival(channel, playerIds, settings = {}) {
     return;
   }
 
-  if (normalizedSettings.era_key === "squigwreck") {
+  if (isNaughtyList) {
+    const nextVerdict = createNaughtyListStory(shuffle, cryptoRandomInt);
+    const checkOrder = shuffle(alive);
+    const roundDelay = naughtyListRoundDelay(uniquePlayers.length);
+    while (alive.length > 1) {
+      const milestone = eliminated.length + 1;
+      activeRunState.currentMilestone = milestone;
+      const userId = checkOrder.pop();
+      alive.splice(alive.indexOf(userId), 1);
+      eliminated.push(userId);
+      updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
+      if (gameId) await survivalStore.addDeath(gameId, userId, 1);
+
+      const verdict = nextVerdict();
+      const roundTitle = alive.length === 1 ? "Final Check" : milestone === 1 ? "First Check" : "List Check";
+      const embed = new EmbedBuilder()
+        .setTitle(`📜 ${roundTitle} · Round ${milestone}`)
+        .setDescription([
+          `**Squig Santa calls ${storyNameOf(userId)}.**`,
+          `“${verdict.reason}”`,
+          `**${verdict.label}.** You’re out. ${verdict.rewardText} **${verdict.amount} $CHARM**.`,
+        ].join("\n"))
+        .setColor(eraDefinition.start.color)
+        .setFooter({ text: `${alive.length} Squig${alive.length === 1 ? "" : "s"} still to check` });
+      const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
+      await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
+      const statusRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
+          .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
+      );
+      await sendSurvivalMilestone(channel, {
+        embeds: [embed],
+        components: alive.length > 1 ? [statusRow] : [],
+        allowedMentions: { parse: [] },
+      }, activeRunState, eraDefinition);
+      if (!normalizedSettings.test_mode) {
+        // Pay each published verdict once, in order, without delaying the next panel.
+        naughtyListQueue = naughtyListQueue.then(async () => {
+          if (await sendNaughtyListReward(channel, { userId, gameId, runKey, milestone, verdict })) {
+            naughtyListRewards.paid.set(userId, verdict.amount);
+            naughtyListRewards.total += verdict.amount;
+          } else {
+            naughtyListRewards.unconfirmed += 1;
+          }
+        });
+      }
+      if (alive.length > 1) await sleep(roundDelay);
+    }
+  } else if (normalizedSettings.era_key === "squigwreck") {
     // The normal lobby supplies the actual player count. The 60 scripts are a
     // reusable story library, never a required lobby size or fixed race length.
     let lap = 1;
@@ -1504,8 +1559,6 @@ async function runSurvival(channel, playerIds, settings = {}) {
       activeRunAtStart.reviveAttemptsByMilestone = new Map();
     }
     const lines = [];
-    const defeats = [];
-    const startingCount = alive.length;
     const killsThisRound = creatorChaosActive
       ? 1
       : Math.max(1, Math.floor(alive.length / 3));
@@ -1534,12 +1587,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
       const category = cryptoRandomInt(3);
       let text;
 
-      if (naughtyListStory) {
-        const actorId = pick(alive);
-        defeats.push({ actorId, victimId });
-        if (category === 2 && gameId) await survivalStore.addElimination(gameId, actorId, 1);
-        continue;
-      } else if (category === 0) {
+      if (category === 0) {
         // Hiding spot
         text = format(pick(hidingSpots), victimId, null, storyNameOf);
       } else if (category === 1) {
@@ -1586,46 +1634,6 @@ async function runSurvival(channel, playerIds, settings = {}) {
       // ✨ Revival line (emphasized)
       lines.push("🌟 **RESURRECTION!**");
       lines.push(`✨ **${resurrectionText}**`);
-    }
-
-    if (naughtyListStory) {
-      const remaining = alive.length;
-      const round = naughtyListStory.round({
-        milestone, startingCount, entered: uniquePlayers.length,
-        remaining, defeats, labelOf: storyNameOf,
-      });
-      const finalists = remaining === 2
-        ? [`**Final two:** ${alive.map(storyNameOf).join(" and ")}`]
-        : [];
-      const pages = splitEmbedLines([...round.lines, ...lines, ...finalists], 6);
-      const title = `${round.title} · Round ${milestone}`;
-      const statusRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`survive:alive-check:${runKey}`)
-          .setLabel("Am I still alive?").setStyle(ButtonStyle.Secondary)
-      );
-      updateActiveSurvivalRunState(channel.id, runKey, uniquePlayers, alive, eliminated);
-      for (const [index, description] of pages.entries()) {
-        const lastPage = index === pages.length - 1;
-        const embed = new EmbedBuilder()
-          .setTitle(pages.length > 1 ? `${title} · ${index + 1}/${pages.length}` : title)
-          .setDescription(description)
-          .setColor(eraDefinition.start.color);
-        if (lastPage) embed.setFooter({
-          text: `${remaining} Squig${remaining === 1 ? "" : "s"} Remaining`,
-        });
-        if (index === 0 && activeRunState.stageImagePool.length) {
-          const imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
-          await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
-        }
-        await sendSurvivalMilestone(channel, {
-          embeds: [embed],
-          components: lastPage && remaining > 1 ? [statusRow] : [],
-          allowedMentions: { parse: [] },
-        }, activeRunState, eraDefinition);
-      }
-      milestone += 1;
-      if (alive.length > 1) await sleep(MILESTONE_PAUSE_MS);
-      continue;
     }
 
     // --- LORE-ONLY LINES ---
@@ -1755,7 +1763,16 @@ async function runSurvival(channel, playerIds, settings = {}) {
     );
   }
 
-  if (normalizedSettings.era_key === "squigwreck") {
+  if (isNaughtyList) {
+    const pot = resolveSurvivalPrizePool(uniquePlayers.length, normalizedSettings).finalPrizePool;
+    await channel.send({
+      embeds: [new EmbedBuilder()
+        .setTitle("🎄 The Nice List")
+        .setDescription(`**${storyNameOf(winnerId)}** is the only Squig on the Nice List.\n**Winner’s pot: ${pot.toLocaleString("en-US")} $CHARM.**`)
+        .setColor(0x2ecc71)],
+      allowedMentions: { parse: [] },
+    });
+  } else if (normalizedSettings.era_key === "squigwreck") {
     await channel.send({
       embeds: [new EmbedBuilder()
         .setTitle("🏁 SQUIGWRECK CHAMPION")
@@ -1792,6 +1809,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     const rank = index + 1;
     let prefix;
     if (rank === 1) prefix = "🥇 1st";
+    else if (isNaughtyList) prefix = `${rank}.`;
     else if (rank === 2) prefix = "🥈 2nd";
     else if (rank === 3) prefix = "🥉 3rd";
     else prefix = `${rank}.`;
@@ -1807,7 +1825,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     .setFooter({ text: "Only one Squig ever really makes it..." }));
   const [standingsEmbed, ...remainingStandings] = standingsEmbeds;
 
-  const podiumBuffer = normalizedSettings.test_mode
+  const podiumBuffer = normalizedSettings.test_mode || isNaughtyList
     ? null
     : await buildPodiumImage(channel.client, placements, channel.guildId);
   if (podiumBuffer) {
@@ -1849,24 +1867,26 @@ async function runSurvival(channel, playerIds, settings = {}) {
     uniquePlayers.length,
     normalizedSettings
   );
-  const shareSessionId = createSurvivalShareSession({
-    gameId,
-    placements,
-    awardedPayouts,
-    creatorRewardTotals,
-    imageUrls: usedImageUrls,
-    eraKey: normalizedSettings.era_key,
-  });
   await sendSurvivalCreatorPayouts(
     channel,
     creatorRewardTotals
   );
+  await naughtyListQueue;
+  const shareSessionId = createSurvivalShareSession({
+    gameId,
+    placements,
+    awardedPayouts: { ...awardedPayouts, ...Object.fromEntries(naughtyListRewards.paid) },
+    creatorRewardTotals,
+    imageUrls: usedImageUrls,
+    eraKey: normalizedSettings.era_key,
+  });
   await sendSurvivalRewardsSummary(
     channel,
-    placements,
+    isNaughtyList ? [winnerId] : placements,
     awardedPayouts,
     creatorRewardTotals,
-    shareSessionId
+    shareSessionId,
+    isNaughtyList ? naughtyListRewards : null
   );
   await sendUglyFortuneSpinIfEnabled(
     channel,
@@ -1919,7 +1939,7 @@ function calculateSurvivalPayouts(playerIds, placements, settings = {}) {
   const payouts = {};
   let allocated = 0;
 
-  if (uniquePlayers.length > 5) {
+  if (settings.era_key !== "naughty_list" && uniquePlayers.length > 5) {
     const shares = [0.5, 0.3, 0.2];
     uniquePlacements.forEach((id, index) => {
       const raw = prizePool * shares[index];
@@ -1940,6 +1960,36 @@ function calculateSurvivalPayouts(playerIds, placements, settings = {}) {
   }
 
   return payouts;
+}
+
+async function sendNaughtyListReward(channel, { userId, gameId, runKey, milestone, verdict }) {
+  const source = "survival_naughty_list";
+  const logReason = `Squig Survival Naughty List consolation (${verdict.label}, ${runKey}, round ${milestone})`;
+  try {
+    const reward = await rewardCharmAmount({
+      userId,
+      username: `Player-${userId}`,
+      amount: verdict.amount,
+      source,
+      guildId: channel.guildId,
+      channelId: channel.id,
+      metadata: { mode: source, gameId, runKey, milestone, tier: verdict.label },
+      logClient: DRIP_LOG_CHANNEL_ID ? channel.client : null,
+      logReason,
+    });
+    if (reward?.ok) {
+      if (DRIP_LOG_CHANNEL_ID) {
+        await logCharmReward(channel.client, {
+          userId, amount: verdict.amount, score: 0, source, channelId: channel.id, reason: logReason,
+        });
+      }
+      return true;
+    }
+    console.warn("[GAUNTLET:DRIP] Naughty List reward unconfirmed:", { runKey, userId, amount: verdict.amount });
+  } catch (error) {
+    console.error("[GAUNTLET:DRIP] Naughty List reward error:", { runKey, userId, amount: verdict.amount, error: error?.message });
+  }
+  return false;
 }
 
 async function sendSurvivalPayouts(
@@ -2000,7 +2050,8 @@ async function sendSurvivalRewardsSummary(
   placements,
   awardedPayouts = {},
   creatorRewardTotals = {},
-  shareSessionId = null
+  shareSessionId = null,
+  naughtyListRewards = null
 ) {
   try {
     const labels = ["1st Place", "2nd Place", "3rd Place"];
@@ -2014,8 +2065,9 @@ async function sendSurvivalRewardsSummary(
     const topLines = uniquePlacements
       .map((userId, index) => {
         const amount = Number(awardedPayouts?.[userId] || 0);
-        const payoutSuffix = amount > 0 ? ` - ${amount} $CHARM` : "";
-        return `${labels[index]} - <@${userId}>${payoutSuffix}`;
+        const payoutSuffix = amount > 0 ? ` - ${amount} $CHARM` :
+          naughtyListRewards ? " - Payout unconfirmed" : "";
+        return `${naughtyListRewards ? "Nice List winner" : labels[index]} - <@${userId}>${payoutSuffix}`;
       })
       .filter(Boolean);
 
@@ -2033,8 +2085,12 @@ async function sendSurvivalRewardsSummary(
 
     const lines = [];
     if (topLines.length) {
-      lines.push("**Top Survivors:**");
+      lines.push(naughtyListRewards ? "**The Nice List payout**" : "**Top Survivors:**");
       lines.push(...topLines);
+    }
+    if (naughtyListRewards && (naughtyListRewards.paid.size || naughtyListRewards.unconfirmed)) {
+      lines.push("", `**Naughty List rewards:** ${naughtyListRewards.paid.size} paid · ${naughtyListRewards.total} $CHARM`);
+      if (naughtyListRewards.unconfirmed) lines.push(`**Unconfirmed:** ${naughtyListRewards.unconfirmed}`);
     }
     if (creatorLines.length) {
       if (lines.length) lines.push("");

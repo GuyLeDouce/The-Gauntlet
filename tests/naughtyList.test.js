@@ -7,95 +7,177 @@ const vm = require("node:vm");
 const { createRequire } = require("node:module");
 const { getSurvivalEraDefinition } = require("../src/survivalEras");
 const { chooseLobbyEra } = require("../src/survivalEraSelection");
+const { createNaughtyListStory } = require("../src/naughtyList");
 
 const sourcePath = require.resolve("../src/survival");
 const source = fs.readFileSync(sourcePath, "utf8");
 const localRequire = createRequire(sourcePath);
 
-function loadGame({ reviveOnce = false } = {}) {
-  let millionRolls = 0;
+function loadGame({ delays, survivalStore, rewardCharmAmount }) {
   const context = {
     module: { exports: {} },
-    console,
-    setTimeout(callback) { callback(); },
+    console: { ...console, warn() {} },
+    setTimeout(callback, delay) {
+      delays.push(delay);
+      callback();
+    },
     require(name) {
       if (name === "crypto") return {
-        randomInt(min, max) {
-          if (min === 1_000_000) {
-            millionRolls += 1;
-            // The first draw supplies the simulated run ID.
-            return reviveOnce && millionRolls === 2 ? 0 : min - 1;
-          }
-          return (max ?? min) - 1;
-        },
+        randomInt(min, max) { return (max ?? min) - 1; },
       };
       if (name === "./imageStore") return { imageStore: { getSurvivalImages: async () => [] } };
-      if (name === "./survivalStore") return { survivalStore: new Proxy({}, {
-        get() { assert.fail("a test run must not write to the stats store"); },
-      }) };
+      if (name === "./survivalStore") return {
+        survivalStore: survivalStore ?? new Proxy({}, {
+          get() { assert.fail("a test run must not write to the stats store"); },
+        }),
+      };
       if (name === "./drip") return {
-        rewardCharmAmount() { assert.fail("a test run must not make payouts"); },
+        rewardCharmAmount: rewardCharmAmount ?? (() => assert.fail("a test run must not make payouts")),
+        logCharmReward: async () => true,
       };
       return localRequire(name);
     },
   };
   vm.runInNewContext(source, context, { filename: sourcePath });
-  return context.module.exports.runSurvival;
+  return context.module.exports;
 }
 
-async function play(entered, options) {
-  const ids = Array.from({ length: entered }, (_, index) => String(index + 1));
-  const names = Object.fromEntries(ids.map(id => [id, `Squig ${id} ${"x".repeat(55)}`]));
+async function play(entered, { live = false, tryRevive = false, settings, reward } = {}) {
+  const ids = Array.from({ length: entered }, (_, index) => String(100000000000000000n + BigInt(index + 1)));
+  const names = Object.fromEntries(ids.map((id, index) => [id, `Squig ${index + 1} ${"x".repeat(55)}`]));
   const embeds = [];
-  await loadGame(options)({
+  const posts = [];
+  const delays = [];
+  const deaths = [];
+  const payouts = [];
+  const api = loadGame({
+    delays,
+    survivalStore: live ? {
+      createGame: async () => "50",
+      recordJoin: async () => {},
+      addDeath: async (_, id) => { deaths.push(id); },
+      setPlacement: async () => {},
+    } : undefined,
+    rewardCharmAmount: live ? async request => {
+      payouts.push(request);
+      return reward ? reward(request) : { ok: true };
+    } : undefined,
+  });
+  const channel = {
     id: "test-channel",
+    guildId: "test-guild",
+    client: { guilds: { fetch: async () => ({
+      members: {
+        fetch: async ({ user }) => user.map(id => [id, { nickname: names[id] }]),
+      },
+    }) } },
     async send(payload) {
-      for (const embed of payload.embeds) embeds.push(embed.toJSON());
+      const rendered = payload.embeds?.map(embed => embed.toJSON()) || [];
+      embeds.push(...rendered);
+      posts.push(payload.content ?? payload);
+      if (tryRevive && /First Check/.test(rendered[0]?.title)) {
+        assert.equal(await api.handlePublicReviveCommand({
+          channel, channelId: channel.id, author: { id: ids.at(-1) },
+        }), true);
+      }
     },
-  }, ids, { era_key: "naughty_list", test_mode: true, test_player_names: names });
-  return embeds;
+  };
+  await api.runSurvival(channel, ids, {
+    era_key: "naughty_list",
+    test_mode: !live,
+    test_player_names: names,
+    ...settings,
+  });
+  return { embeds, posts, delays, deaths, payouts, ids, getShareData: api.getSurvivalShareData };
 }
 
-test("Christmas era can be selected through the normal era pool", () => {
+test("Christmas era uses the normal era pool and tells entrants what the game pays", () => {
   const settings = chooseLobbyEra({ era_keys: ["naughty_list"] });
   assert.equal(settings.era, "The Naughty List Goes Live");
-  assert.match(getSurvivalEraDefinition(settings.era_key).lobby.description, /UGLY sign/);
+  assert.match(getSurvivalEraDefinition(settings.era_key).lobby.description, /takes the full pot/);
 });
 
-for (const entered of [5, 20, 150, 301]) {
-  test(`Christmas Survival plays all rounds with ${entered} entrants`, async () => {
-    const embeds = await play(entered);
-    const panels = embeds.filter(embed => / · Round \d+/.test(embed.title));
-    assert.match(panels[0].title, /^The List Goes Live · Round 1/);
-    assert.match(panels[0].description, /steals the Squig Elves’ evidence stamp/);
-    assert.equal(panels.filter(panel => /^Final Round ·/.test(panel.title)).length, 1);
-    assert.match(panels.at(-1).description, /Tampering with the Naughty List.*closes the book/);
-    assert.equal(panels.at(-1).footer.text, "1 Squig Remaining");
-    assert.equal(panels.filter(panel => panel.footer?.text === "2 Squigs Remaining").length, 1);
+test("all five verdicts pay their own amount and cycle through their own reasons", () => {
+  const expected = [
+    ["Extremely Naughty", 10], ["Very Naughty", 25], ["Naughty", 50],
+    ["Fairly Naughty", 100], ["Slightly Naughty", 200],
+  ];
+  for (const [index, [label, amount]] of expected.entries()) {
+    const nextVerdict = createNaughtyListStory(lines => [...lines], () => index);
+    const reasons = Array.from({ length: 16 }, () => {
+      const verdict = nextVerdict();
+      assert.equal(verdict.label, label);
+      assert.equal(verdict.amount, amount);
+      return verdict.reason;
+    });
+    assert.equal(new Set(reasons).size, 16);
+    assert.notEqual(nextVerdict().reason, reasons.at(-1));
+  }
+});
 
-    const deaths = panels.flatMap(panel =>
-      [...panel.description.matchAll(/\*\*\*~~Squig (\d+) /g)].map(match => match[1])
-    );
-    assert.equal(deaths.length, entered - 1);
-    assert.equal(new Set(deaths).size, entered - 1);
-    for (const panel of panels) {
-      assert.ok(panel.description.split("\n").length <= 6);
-      assert.doesNotMatch(panel.description, /\{(?:killer|victim)\}/);
-      for (const line of panel.description.split("\n").filter(line => line.startsWith("☠️"))) {
-        assert.match(line, /^☠️ \| \*\*\*Squig \d+ .*?\*\*\*.*\*\*\*~~Squig \d+ .*?~~\*\*\*/);
-        assert.doesNotMatch(line, /ducks and tumbles/);
-      }
+for (const [entered, pace] of [[1, 4000], [5, 4000], [20, 4000], [60, 2000], [150, 1000], [301, 1000]]) {
+  test(`Santa checks one Squig per panel with ${entered} entrants`, async () => {
+    const { embeds, delays } = await play(entered, { settings: { revives_enabled: true } });
+    const panels = embeds.filter(embed => / · Round \d+/.test(embed.title));
+    assert.equal(panels.length, entered - 1);
+    const eliminated = new Set();
+    for (const [index, panel] of panels.entries()) {
+      assert.match(panel.title, new RegExp(` · Round ${index + 1}$`));
+      const [callout, reason, verdict] = panel.description.split("\n");
+      const id = /^\*\*Squig Santa calls Squig (\d+) /.exec(callout)?.[1];
+      assert.ok(id);
+      eliminated.add(id);
+      assert.match(reason, /^“You .+”$/);
+      assert.match(verdict, /\*\*Slightly Naughty\.\*\*.*\*\*200 \$CHARM\*\*/);
+      const remaining = entered - index - 1;
+      assert.equal(panel.footer.text, `${remaining} Squig${remaining === 1 ? "" : "s"} still to check`);
     }
+    assert.equal(eliminated.size, entered - 1);
+    if (entered >= 3) assert.match(panels[0].title, /First Check/);
+    if (entered >= 2) assert.match(panels.at(-1).title, /Final Check/);
+    assert.deepEqual(delays, Array(Math.max(0, entered - 2)).fill(pace));
+    const niceLists = embeds.filter(embed => /The Nice List$/.test(embed.title));
+    assert.equal(niceLists.length, 1);
+    assert.match(niceLists[0].description, /Squig 1 .*is the only Squig on the Nice List/);
+    assert.equal(eliminated.has("1"), false);
     const standings = embeds.filter(embed => embed.title.startsWith("Squig Survival - Final Standings"));
     assert.equal(standings.flatMap(page => page.description.split("\n")).length, entered);
     assert.ok(embeds.every(embed => embed.description.length <= 4096));
   });
 }
 
-test("a normal resurrection is part of the story and gameplay carries on", async () => {
-  const embeds = await play(5, { reviveOnce: true });
-  const opening = embeds.find(embed => /Round 1/.test(embed.title));
-  assert.equal(opening.footer.text, "5 Squigs Remaining");
-  assert.match(opening.description, /RESURRECTION/);
-  assert.equal(embeds.filter(embed => /^Final Round ·/.test(embed.title)).length, 1);
+test("winner takes the full pot and a blocked consolation transfer does not hold up rounds or the winner", async () => {
+  const entered = 20;
+  let releaseFirst;
+  let encounteredBlockedReward = false;
+  const first = new Promise(resolve => { releaseFirst = resolve; });
+  const { ids, payouts, deaths, posts, getShareData } = await play(entered, {
+    live: true,
+    tryRevive: true,
+    settings: { pool_increment: 50, revives_enabled: true },
+    reward(request) {
+      if (request.source === "survival") {
+        assert.equal(encounteredBlockedReward, true);
+        releaseFirst({ ok: false });
+      } else if (!encounteredBlockedReward) {
+        encounteredBlockedReward = true;
+        return first;
+      }
+      return { ok: true };
+    },
+  });
+  assert.equal(deaths.length, entered - 1);
+  const winner = payouts.find(payout => payout.source === "survival");
+  assert.equal(winner.userId, ids[0]);
+  assert.equal(winner.amount, 1000);
+  const consolation = payouts.filter(payout => payout.source === "survival_naughty_list");
+  assert.equal(consolation.length, entered - 1);
+  assert.deepEqual(consolation.map(item => item.userId), deaths);
+  assert.ok(consolation.every((item, index) => item.amount === 200 && item.metadata.milestone === index + 1));
+  assert.ok(posts.some(post => typeof post === "string" && /verdict is final/.test(post)));
+  assert.ok(posts.some(post => typeof post === "string" && /Nice List winner.*1000 \$CHARM/.test(post)));
+  assert.ok(posts.some(post => typeof post === "string" && /18 paid · 3600 \$CHARM\n\*\*Unconfirmed:\*\* 1/.test(post)));
+  assert.match(getShareData("game-50", ids[0]).result.shareText, /only Squig on the Nice List/);
+  assert.equal(getShareData("game-50", deaths[0]).result.payout, 0);
+  assert.match(getShareData("game-50", deaths[1]).result.shareText, /200 \$CHARM won for being naughty/);
 });

@@ -881,6 +881,9 @@ function buildSurvivalSetupParagraph(cfg, countdownMs, options = {}) {
       : typeof countdownMs === "number"
       ? `${countdownLabel} is **${formatCountdown(countdownMs)}**`
       : noCountdownLabel;
+  if (cfg.era_key === "naughty_list") {
+    return `${countdownText}. Each Squig adds **${cfg.pool_increment} $CHARM** to the winner’s pot.${timingText} Squig Santa checks one name per round. **!revive** is **OFF**. ${bonusText}${bonusPrizeText}.`;
+  }
   const creatorChaosText =
     cfg.era_key === "ugly_city"
       ? "This era removes **2 Squigs per chapter** as Ugly City grows. Creator Chaos does not affect the Ugly City removal count"
