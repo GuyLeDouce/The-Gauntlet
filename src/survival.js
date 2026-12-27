@@ -18,6 +18,7 @@ const { createNaughtyListStory, naughtyListRoundDelay, splitEmbedLines } = requi
 const { ROUND_ART, WINNER_ART, naughtyListArtPayload } = require("./naughtyListArt");
 const { sendPurgePanel } = require("./uglyPurgeArt");
 const { createPurgeSceneDeck } = require("./purgeSceneDeck");
+const { createPurgeBounties, bountyBreakdown, bountySummary } = require("./purgeBounties");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -532,6 +533,7 @@ async function handlePublicReviveCommand(message) {
     }
     run.aliveIds.push(userId);
     run.aliveSet = new Set(run.aliveIds);
+    run.purgeBounties?.recordRevival(userId);
     upsertSurvivalRunStatus(run.runKey, run.joinedIds, run.aliveIds, false, {
       eraKey: run.eraKey,
     });
@@ -1029,7 +1031,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const normalizedSettings = {
     era_key: normalizeEraKey(settings?.era_key || "day_one"),
     era: settings?.era || null,
-    pool_increment: Number(settings?.pool_increment || 50) || 50,
+    pool_increment: Math.max(1, Number(settings?.pool_increment || 50) || 50),
     creator_chaos: Boolean(settings?.creator_chaos),
     bonus_active: Boolean(settings?.bonus_active),
     revives_enabled:
@@ -1060,6 +1062,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const eraLabel = normalizedSettings.era || eraDefinition.label;
   const isNaughtyList = eraDefinition.key === "naughty_list";
   const isPurge = eraDefinition.key === "ugly_purge";
+  const purgeBounties = isPurge ? createPurgeBounties(normalizedSettings.pool_increment) : null;
   const pickStory = eraDefinition.createStoryPicker?.(shuffle) || pick;
   let naughtyListQueue = Promise.resolve();
   const naughtyListRewards = { paid: new Map(), total: 0, unconfirmed: 0 };
@@ -1153,6 +1156,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
   });
   const activeRunState = {
     pickStory,
+    purgeBounties,
     runKey,
     channelId: channel.id,
     gameId,
@@ -1610,12 +1614,13 @@ async function runSurvival(channel, playerIds, settings = {}) {
       if (activeRun) {
         activeRun.aliveSet = new Set(alive);
       }
+      // Pick the killer before yielding to a manual revival of this victim.
+      const category = cryptoRandomInt(3);
+      const killerId = category === 2 && alive.length ? alive[cryptoRandomInt(alive.length)] : null;
+      purgeBounties?.recordDeath(victimId, killerId);
       if (gameId) {
         await survivalStore.addDeath(gameId, victimId, 1);
       }
-
-      const category = cryptoRandomInt(3);
-      const killerId = category === 2 && alive.length ? alive[cryptoRandomInt(alive.length)] : null;
       const pool = killerId ? sabotage : category === 0 ? hidingSpots : clumsiness;
       if (i === featuredIndex) {
         // Wait for the revival roll before drawing this line's template.
@@ -1639,6 +1644,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
       const revivedIndex = cryptoRandomInt(eliminated.length);
       revivedId = eliminated.splice(revivedIndex, 1)[0];
       alive.push(revivedId);
+      purgeBounties?.recordRevival(revivedId);
       const activeRun = activeSurvivalRuns.get(channel.id);
       if (activeRun) {
         activeRun.aliveSet = new Set(alive);
@@ -1860,6 +1866,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     await sendPurgePanel(channel, "winner", winnerEmbed);
   }
 
+  const bountyAwards = purgeBounties?.finish(placements);
   const lbLines = placements.map((id, index) => {
     const rank = index + 1;
     let prefix;
@@ -1868,7 +1875,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
     else if (rank === 2) prefix = "🥈 2nd";
     else if (rank === 3) prefix = "🥉 3rd";
     else prefix = `${rank}.`;
-    return `${prefix} - ${nameOf(id)}`;
+    const bounty = bountyBreakdown(bountyAwards?.get(id));
+    return `${prefix} - ${nameOf(id)}${bounty ? " · " + bounty : ""}`;
   });
 
   const standingsPages = splitEmbedLines(lbLines);
@@ -1877,7 +1885,9 @@ async function runSurvival(channel, playerIds, settings = {}) {
       `Squig Survival - Final Standings · ${index + 1}/${standingsPages.length}`)
     .setDescription(description)
     .setColor(0xf1c40f)
-    .setFooter({ text: "Only one Squig ever really makes it..." }));
+    .setFooter({ text: bountyAwards?.size
+      ? (normalizedSettings.test_mode ? "Purge Bounties preview · No payments" : "Purge Bounties earned in $CHARM · Placement prizes paid separately")
+      : "Only one Squig ever really makes it..." }));
   const [standingsEmbed, ...remainingStandings] = standingsEmbeds;
 
   const podiumBuffer = normalizedSettings.test_mode || isNaughtyList
@@ -1927,10 +1937,17 @@ async function runSurvival(channel, playerIds, settings = {}) {
     creatorRewardTotals
   );
   await naughtyListQueue;
+  const bountyRewards = await purgeBounties?.settle(placements, award =>
+    sendPurgeBounty(channel, { gameId, runKey, award })
+  );
+  const sharePayouts = { ...awardedPayouts, ...Object.fromEntries(naughtyListRewards.paid) };
+  for (const [id, amount] of bountyRewards?.paid || []) {
+    sharePayouts[id] = (sharePayouts[id] || 0) + amount;
+  }
   const shareSessionId = createSurvivalShareSession({
     gameId,
     placements,
-    awardedPayouts: { ...awardedPayouts, ...Object.fromEntries(naughtyListRewards.paid) },
+    awardedPayouts: sharePayouts,
     creatorRewardTotals,
     imageUrls: usedImageUrls,
     eraKey: normalizedSettings.era_key,
@@ -1941,7 +1958,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
     awardedPayouts,
     creatorRewardTotals,
     shareSessionId,
-    isNaughtyList ? naughtyListRewards : null
+    isNaughtyList ? naughtyListRewards : null,
+    bountyRewards
   );
   await sendUglyFortuneSpinIfEnabled(
     channel,
@@ -2015,6 +2033,38 @@ function calculateSurvivalPayouts(playerIds, placements, settings = {}) {
   }
 
   return payouts;
+}
+
+async function sendPurgeBounty(channel, { gameId, runKey, award }) {
+  const { userId, amount, kills, self, revivals, guyKills, leaderBonus } = award;
+  const source = "survival_purge_bounty";
+  const logReason = `Purge Bounties (${runKey}, ${kills} kills, ${self} self-eliminations, ${revivals} revivals, ${guyKills} Guy kills, ${leaderBonus} most-kills bonus)`;
+  try {
+    const reward = await rewardCharmAmount({
+      userId, amount, source, guildId: channel.guildId, channelId: channel.id,
+      metadata: { mode: source, gameId, runKey, ...award },
+      logClient: DRIP_LOG_CHANNEL_ID ? channel.client : null,
+      logReason,
+    });
+    if (!reward?.ok) {
+      console.warn("[PURGE] Bounty unconfirmed", { runKey, userId, amount });
+      return false;
+    }
+  } catch (error) {
+    console.error("[PURGE] Bounty unconfirmed", { runKey, userId, amount, error: error?.message });
+    return false;
+  }
+  // A logging failure must never turn a confirmed payment into a retry.
+  if (DRIP_LOG_CHANNEL_ID) {
+    try {
+      await logCharmReward(channel.client, {
+        userId, amount, score: 0, source, channelId: channel.id, reason: logReason,
+      });
+    } catch (error) {
+      console.warn("[PURGE] Bounty log failed", { runKey, userId, error: error?.message });
+    }
+  }
+  return true;
 }
 
 async function sendNaughtyListReward(channel, { userId, gameId, runKey, milestone, verdict }) {
@@ -2106,7 +2156,8 @@ async function sendSurvivalRewardsSummary(
   awardedPayouts = {},
   creatorRewardTotals = {},
   shareSessionId = null,
-  naughtyListRewards = null
+  naughtyListRewards = null,
+  bountyRewards = null
 ) {
   try {
     const labels = ["1st Place", "2nd Place", "3rd Place"];
@@ -2143,6 +2194,7 @@ async function sendSurvivalRewardsSummary(
       lines.push(naughtyListRewards ? "**The Nice List payout**" : "**Top Survivors:**");
       lines.push(...topLines);
     }
+    if (bountyRewards) lines.push(...bountySummary(bountyRewards));
     if (naughtyListRewards && (naughtyListRewards.paid.size || naughtyListRewards.unconfirmed)) {
       lines.push("", `**Naughty List rewards:** ${naughtyListRewards.paid.size} paid · ${naughtyListRewards.total} $CHARM`);
       if (naughtyListRewards.unconfirmed) lines.push(`**Unconfirmed:** ${naughtyListRewards.unconfirmed}`);

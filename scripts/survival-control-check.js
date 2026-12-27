@@ -64,7 +64,7 @@ function loadController() {
         buy: (...args) => passBuy(...args),
         approve: (...args) => passApprove(...args),
       } };
-      if (["./survivalPassPanel", "./survivalPassAdmin", "./naughtyListArt", "./uglyPurgeArt"].includes(name)) return localRequire(name);
+      if (["./survivalPassPanel", "./survivalPassAdmin", "./naughtyListArt", "./uglyPurgeArt", "./purgeBounties"].includes(name)) return localRequire(name);
       if (name === "./survivalEraSelection") {
         const helpers = localRequire(name);
         return { ...helpers, chooseLobbyEra: settings => helpers.chooseLobbyEra(settings, max => eraRolls++ % max) };
@@ -417,7 +417,7 @@ async function main() {
   const purge = loadController();
   const purgeStartIndex = publicMessages.length;
   const purgeLobby = (await purge.test.openSurvivalLobby(channel, "admin", {
-    type: "team_start", era_key: "ugly_purge", revives_enabled: true,
+    type: "team_start", era_key: "ugly_purge", revives_enabled: true, pool_increment: 77,
   })).lobby;
   const purgePost = publicMessages.slice(purgeStartIndex).find(p => p.embeds);
   const purgeEmbed = purgePost.embeds[0].toJSON();
@@ -435,6 +435,8 @@ async function main() {
   await purge.test.refreshSurvivalLobby(purgeLobby);
   assert.equal(publicEdits.at(-1).files, undefined);
   assert.match(purgeEmbed.title, /The Ugly Purge/);
+  const bountyCopy = localRequire("./purgeBounties").describePurgeBounties(77);
+  assert.ok(purgeEmbed.description.includes(bountyCopy));
   assert.match(purgeEmbed.description, /!revive.*ON/);
   purgeLobby.joined.add(p1);
   await purge.test.startSurvivalFromLobby(null, purgeLobby);
@@ -442,6 +444,7 @@ async function main() {
   assert.equal(gameSettings.revives_enabled, true);
   const purgeStart = publicMessages.slice(purgeStartIndex).find(p => p.embeds?.[0]?.toJSON().title.includes("Sirens On"));
   assert.equal(purgeStart.files[0].name, "purge-game-start.png");
+  assert.ok(purgeStart.embeds[0].toJSON().description.includes(bountyCopy));
   assert.ok(fs.statSync(purgeStart.files[0].attachment).size > 0);
   assert.equal(purgeStart.embeds[0].toJSON().image.url, "attachment://purge-game-start.png");
   console.log("Survival control center checks passed.");

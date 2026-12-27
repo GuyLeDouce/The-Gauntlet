@@ -65,6 +65,7 @@ const {
 const { SURVIVAL_ERAS, getSurvivalEraDefinition } = require("./survivalEras");
 const { LOBBY_ART, START_ART, naughtyListArtPayload } = require("./naughtyListArt");
 const { sendPurgePanel } = require("./uglyPurgeArt");
+const { describePurgeBounties } = require("./purgeBounties");
 const { normalizeEraKey } = require("./deathRace");
 const { normalizeEraPool, describeEraPool, chooseLobbyEra } = require("./survivalEraSelection");
 const { sendSquigwreckStartVideo } = require("./squigwreckMedia");
@@ -938,6 +939,7 @@ function buildSurvivalLobbyEmbed(settings, count, countdownMs) {
           countdownLabel: "Sirens in",
           noCountdownLabel: "Staff will sound the siren",
         }),
+        describePurgeBounties(cfg.pool_increment),
         `**${count}** Squig${count === 1 ? "" : "s"} on the streets. Hit **Join** before the siren.`,
       ].join("\n\n"))
       .setColor(color);
@@ -1618,7 +1620,9 @@ async function runSurvivalFromLobby(interaction, lobby) {
     settings.era_key === "naughty_list" || settings.era_key === "ugly_purge"
       ? new EmbedBuilder()
           .setTitle(intro.title)
-          .setDescription(intro.description)
+          .setDescription(settings.era_key === "ugly_purge"
+            ? `${intro.description}\n\n${describePurgeBounties(settings.pool_increment)}`
+            : intro.description)
           .setColor(intro.color)
     : settings.era_key === "ugly_city"
       ? new EmbedBuilder()
