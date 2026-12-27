@@ -35,6 +35,7 @@ run(process.execPath, [join(__dirname, "survival-control-check.js")]);
 run(process.execPath, ["--test",
   join(__dirname, "../tests/survivalExperience.test.js"),
   join(__dirname, "../tests/naughtyList.test.js"),
+  join(__dirname, "../tests/uglyPurge.test.js"),
   join(__dirname, "../tests/survivalPass.test.js"),
   join(__dirname, "../tests/milestoneRetention.test.js"),
   join(__dirname, "../tests/deathRace.test.js"),

@@ -3107,6 +3107,7 @@ const UGLY_CITY_ERA = {
 
 const { LOBBY_IMAGE_URL, normalizeEraKey } = require("./deathRace");
 const { NAUGHTY_LIST_ERA } = require("./naughtyList");
+const { UGLY_PURGE_ERA, failedRevives: purgeReviveFailures } = require("./uglyPurge");
 
 const SQUIGWRECK_ERA = {
   key: "squigwreck",
@@ -3142,6 +3143,7 @@ const SURVIVAL_ERAS = {
   airport: AIRPORT_ERA,
   zombie_apocalypse: ZOMBIE_APOCALYPSE_ERA,
   naughty_list: NAUGHTY_LIST_ERA,
+  ugly_purge: UGLY_PURGE_ERA,
   // Placeholder until unique content is added.
   tbd: {
     ...DAY_ONE_ERA,
@@ -3151,6 +3153,7 @@ const SURVIVAL_ERAS = {
 };
 
 const SURVIVAL_REVIVE_FAIL_LORE = {
+  ugly_purge: purgeReviveFailures,
   day_one: [
     "🪦 {player} tried to respawn by yelling 'undo' at a vending machine. The machine accepted the drama and rejected the request.",
     "🧦 {player} wrapped themselves in mismatched socks and called it a healing cocoon. Earth disagreed immediately.",

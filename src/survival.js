@@ -546,7 +546,7 @@ async function handlePublicReviveCommand(message) {
           `${mention} escaped the Department of Bad Decisions with a fake badge and was Returned To The Crew.`,
         ])
       : formatReviveLore(
-          pick(resurrections.length ? resurrections : ["{victim} stumbles back into existence."]),
+          (run.pickStory || pick)(resurrections.length ? resurrections : ["{victim} stumbles back into existence."]),
           mention
         );
     const imageUrl = takeRunImage(
@@ -572,9 +572,10 @@ async function handlePublicReviveCommand(message) {
   }
 
   const failLore = getSurvivalReviveFailLore(run.eraKey);
+  const failure = (run.pickStory || pick)(failLore);
   const failText = isUglyCity
-    ? `${formatPlayerLore(pick(failLore), mention)}\n${mention} is still Missing from the crew list.`
-    : `${formatPlayerLore(pick(failLore), mention)}\n💀 ${mention} is still dead.`;
+    ? `${formatPlayerLore(failure, mention)}\n${mention} is still Missing from the crew list.`
+    : `${formatPlayerLore(failure, mention)}\n💀 ${mention} is still dead.`;
   const imageUrl = takeRunImage(
     run,
     "reviveFailedImagePool",
@@ -955,6 +956,15 @@ async function setStandardSurvivalRoundImage(channel, run, embed, imageUrl) {
   addSurvivalArtCredit(embed, await awardSurvivalImageUse(channel, run, imageUrl));
 }
 
+function purgeWinnerEmbed(era, winner, solo) {
+  return new EmbedBuilder()
+    .setTitle("🚨 The Ugly Purge • All Clear")
+    .setDescription(solo
+      ? `Only **${winner}** showed up. Spent the entire Purge stealing lawn furniture in peace.`
+      : `**${winner}** is the last ugly fkr standing.\n\nThe laws are back in effect. Whatever you’re about to do with that shopping cart, don’t.`)
+    .setColor(era.color);
+}
+
 function isChapterStoryEra(eraDefinition) {
   return eraDefinition?.mode === "chapter_story";
 }
@@ -1047,6 +1057,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
   const eraDefinition = getSurvivalEraDefinition(normalizedSettings.era_key);
   const eraLabel = normalizedSettings.era || eraDefinition.label;
   const isNaughtyList = eraDefinition.key === "naughty_list";
+  const isPurge = eraDefinition.key === "ugly_purge";
+  const pickStory = eraDefinition.createStoryPicker?.(shuffle) || pick;
   let naughtyListQueue = Promise.resolve();
   const naughtyListRewards = { paid: new Map(), total: 0, unconfirmed: 0 };
   const creatorChaosActive = Boolean(normalizedSettings.creator_chaos);
@@ -1138,6 +1150,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     eraKey: normalizedSettings.era_key,
   });
   const activeRunState = {
+    pickStory,
     runKey,
     channelId: channel.id,
     gameId,
@@ -1187,7 +1200,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     : defaultEraDefinition.milestoneStages || [];
 
   // One player = instant win embed
-  if (alive.length === 1 && !isNaughtyList) {
+  if (alive.length === 1 && !isNaughtyList && !(isPurge && normalizedSettings.test_mode)) {
     const payouts = calculateSurvivalPayouts(
       uniquePlayers,
       [alive[0]],
@@ -1249,6 +1262,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
               .setColor(0x9b59b6)
               .setImage(UGLY_CITY_FOUNDER_IMAGE_URL)
               .setFooter({ text: "Ugly City is complete. Unfortunately." })
+          : isPurge
+          ? purgeWinnerEmbed(eraDefinition, storyNameOf(alive[0]), true)
           : new EmbedBuilder()
               .setTitle("Squig Survival - Default Victory")
               .setDescription(
@@ -1595,17 +1610,17 @@ async function runSurvival(channel, playerIds, settings = {}) {
 
       if (category === 0) {
         // Hiding spot
-        text = format(pick(hidingSpots), victimId, null, storyNameOf);
+        text = format(pickStory(hidingSpots), victimId, null, storyNameOf);
       } else if (category === 1) {
         // Clumsiness
-        text = format(pick(clumsiness), victimId, null, storyNameOf);
+        text = format(pickStory(clumsiness), victimId, null, storyNameOf);
       } else {
         // Sabotage - needs a killer if possible
         if (alive.length === 0) {
-          text = format(pick(clumsiness), victimId, null, storyNameOf);
+          text = format(pickStory(clumsiness), victimId, null, storyNameOf);
         } else {
           const killerId = alive[cryptoRandomInt(alive.length)];
-          text = format(pick(sabotage), victimId, killerId, storyNameOf);
+          text = format(pickStory(sabotage), victimId, killerId, storyNameOf);
           if (gameId) {
             await survivalStore.addElimination(gameId, killerId, 1);
           }
@@ -1630,7 +1645,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
         activeRun.aliveSet = new Set(alive);
       }
 
-      const resurrectionTemplate = pick(resurrections);
+      const resurrectionTemplate = pickStory(resurrections);
       // Revived Squig should appear normally (no strikethrough)
       const resurrectionText = resurrectionTemplate.replace(
         /{victim}/g,
@@ -1646,21 +1661,20 @@ async function runSurvival(channel, playerIds, settings = {}) {
     const loreCount = creatorChaosActive ? 2 : randInt(2, 3);
     for (let i = 0; i < loreCount; i++) {
       const who = pick(alive.length ? alive : uniquePlayers);
-      const lore = pick(loreLines).replace(/{player}/g, storyNameOf(who));
+      const lore = pickStory(loreLines).replace(/{player}/g, storyNameOf(who));
       const insertAt = randInt(0, lines.length);
       lines.splice(insertAt, 0, lore);
     }
 
     // Pick the stage for this milestone
-    const stageIndex = Math.min(
-      milestone - 1,
-      milestoneStages.length - 1
-    );
+    const stageIndex = isPurge
+      ? (milestone - 1) % milestoneStages.length
+      : Math.min(milestone - 1, milestoneStages.length - 1);
     const stage = milestoneStages[stageIndex];
 
     const embed = new EmbedBuilder()
-      .setTitle(`Squig Life - ${stage.title}`)
-      .setColor(0x9b59b6);
+      .setTitle(`${isPurge ? "🚨 The Ugly Purge" : "Squig Life"} - ${stage.title}`)
+      .setColor(eraDefinition.color ?? 0x9b59b6);
     const statusRow = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(`survive:alive-check:${runKey}`)
@@ -1689,13 +1703,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
 
     const baseDesc = stage.flavor ? `_${stage.flavor}_\n` : "";
-    const buildDesc = (count) => {
-      if (!lines.length) return baseDesc.trim();
-      const slice = lines.slice(0, count).join("\n");
-      return `${baseDesc}${slice}`.trim();
-    };
-
-    embed.setDescription(buildDesc(0));
+    embed.setDescription(baseDesc.trim());
 
     // --- FOOTER: HOW MANY SQUIGS REMAIN ---
     const remainingText = `${alive.length} Squig${
@@ -1712,18 +1720,31 @@ async function runSurvival(channel, playerIds, settings = {}) {
       });
     }
 
-    const msg = await sendSurvivalMilestone(channel, { embeds: [embed] }, activeRunState, eraDefinition);
-
-    if (lines.length > 0) {
-      for (let i = 1; i <= lines.length; i++) {
-        await sleep(REVEAL_DELAY_MS);
-        try {
-          embed.setDescription(buildDesc(i));
-          await msg.edit({ embeds: [embed] });
-        } catch {
-          // If edit fails (deleted or perms), just stop revealing.
-          break;
-        }
+    let page = embed;
+    let msg = await sendSurvivalMilestone(channel, { embeds: [page] }, activeRunState, eraDefinition);
+    let description = baseDesc.trim();
+    for (const line of lines) {
+      await sleep(REVEAL_DELAY_MS);
+      const next = description ? `${description}\n${line}` : line;
+      // Keep large Purge rounds readable without rerolling an image, a
+      // creator credit or a death. Only the final page gets the status button.
+      if (isPurge && next.length > 4096) {
+        description = line;
+        page = new EmbedBuilder()
+          .setTitle(`🚨 The Ugly Purge - ${stage.title} (continued)`)
+          .setColor(eraDefinition.color)
+          .setFooter({ text: `${eraLabel} - ${remainingText}` })
+          .setDescription(description);
+        msg = await sendSurvivalMilestone(channel, { embeds: [page] }, activeRunState, eraDefinition);
+        continue;
+      }
+      description = next;
+      try {
+        page.setDescription(description);
+        await msg.edit({ embeds: [page] });
+      } catch {
+        // If edit fails (deleted or perms), just stop revealing.
+        break;
       }
     }
     upsertSurvivalRunStatus(runKey, uniquePlayers, alive, false, {
@@ -1734,7 +1755,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
       activeRun.aliveSet = new Set(alive);
     }
     try {
-      await msg.edit({ embeds: [embed], components: [statusRow] });
+      await msg.edit({ embeds: [page], components: [statusRow] });
     } catch {}
     milestone += 1;
 
@@ -1809,6 +1830,12 @@ async function runSurvival(channel, playerIds, settings = {}) {
           .setImage(UGLY_CITY_FOUNDER_IMAGE_URL)
           .setFooter({ text: "Ugly City is complete. Unfortunately." }),
       ],
+    });
+  }
+
+  if (isPurge) {
+    await channel.send({
+      embeds: [purgeWinnerEmbed(eraDefinition, storyNameOf(winnerId), uniquePlayers.length === 1)],
     });
   }
 

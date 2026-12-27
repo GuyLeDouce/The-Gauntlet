@@ -413,6 +413,20 @@ async function main() {
   await christmasController.test.startSurvivalFromLobby(null, christmasLobby);
   const startArt = publicMessages.find(payload => payload.files?.some(file => file.name === "02-game-start.webp"));
   assert.equal(startArt.embeds[0].toJSON().image.url, "attachment://02-game-start.webp");
+
+  const purge = loadController();
+  const purgeStartIndex = publicMessages.length;
+  const purgeLobby = (await purge.test.openSurvivalLobby(channel, "admin", {
+    type: "team_start", era_key: "ugly_purge", revives_enabled: true,
+  })).lobby;
+  const purgeEmbed = publicMessages.slice(purgeStartIndex).find(p => p.embeds)?.embeds[0].toJSON();
+  assert.match(purgeEmbed.title, /The Ugly Purge/);
+  assert.match(purgeEmbed.description, /!revive.*ON/);
+  purgeLobby.joined.add(p1);
+  await purge.test.startSurvivalFromLobby(null, purgeLobby);
+  assert.equal(gameSettings.era_key, "ugly_purge");
+  assert.equal(gameSettings.revives_enabled, true);
+  assert.ok(publicMessages.slice(purgeStartIndex).some(p => p.embeds?.[0]?.toJSON().title.includes("Sirens On")));
   console.log("Survival control center checks passed.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
