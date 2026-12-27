@@ -56,13 +56,14 @@ test("each game exhausts its own pools, including across the reshuffle boundary"
 
 // Exercise the production loop and Discord builders. Do not connect to Discord,
 // the database, canvas or DRIP. Control the probability rolls, not the results.
-function loadGame(probabilities = []) {
+function loadGame(probabilities = [], overrides = {}) {
   const filename = require.resolve("../src/survival");
   const localRequire = createRequire(filename);
   const context = {
     module: { exports: {} }, console,
     setTimeout: fn => fn(),
     require(name) {
+      if (Object.hasOwn(overrides, name)) return overrides[name];
       if (name === "crypto") return {
         randomInt(min, max) {
           if (min === 1_000_000 && probabilities.length) return probabilities.shift();
@@ -101,6 +102,14 @@ async function play(count, { chaos = false, rolls = [], manual = false } = {}) {
     async send(payload) {
       if (!payload.embeds) return replies.push(payload.content || payload);
       const page = { ...payload.embeds[0].toJSON() };
+      if (page.title.includes("All Clear")) {
+        assert.equal(payload.files.length, 1);
+        assert.equal(payload.files[0].name, "purge-last-squig-standing.png");
+        assert.ok(fs.statSync(payload.files[0].attachment).size > 0);
+        assert.equal(page.image.url, "attachment://purge-last-squig-standing.png");
+      } else {
+        assert.equal(payload.files, undefined);
+      }
       pages.push(page);
       if (manual && pages.length === 1) {
         const attempt = () => game.handlePublicReviveCommand({ channel, author: { id: players.at(-1) } });
@@ -151,4 +160,61 @@ test("standard automatic and !revive paths use Purge lines and respect the attem
   assert.ok(manual.replies[1].includes(era.stories.resurrections.at(-1).replace("{victim}", mention)));
   assert.match(manual.replies[2], /both revive attempts/);
   assert.equal(manual.story.match(/💀 /g).length, 9);
+});
+
+test("solo instant win uses the winner attachment and keeps the regular payout", async () => {
+  const posts = [];
+  const payouts = [];
+  const game = loadGame([], {
+    "./survivalStore": { survivalStore: { createGame: async () => 42, recordJoin: async () => {} } },
+    "./drip": {
+      rewardCharmAmount: async ({ amount }) => { payouts.push(amount); return { ok: true }; },
+      logCharmReward: async () => {},
+    },
+  });
+  await game.runSurvival({ id: "solo", send: async payload => posts.push(payload) },
+    ["100000000000000001"], { era_key: key, pool_increment: 75 });
+  assert.deepEqual(payouts, [75]);
+  assert.equal(posts.at(-1).files[0].name, "purge-last-squig-standing.png");
+  assert.match(posts.at(-1).embeds[0].toJSON().description, /lawn furniture/);
+  assert.equal(game.hasActiveSurvivalRun("solo"), false);
+});
+
+test("Discord can read the three PNG uploads and each matches its embed", async () => {
+  const { EmbedBuilder, MessagePayload } = require("discord.js");
+  const { sendPurgePanel } = require("../src/uglyPurgeArt");
+  for (const stage of ["lobby", "start", "winner"]) {
+    const channel = { send: async payload => payload };
+    const panel = await sendPurgePanel(channel, stage, new EmbedBuilder().setTitle(stage));
+    const message = MessagePayload.create(channel, panel);
+    await message.resolveFiles();
+    const [file] = message.files;
+    assert.equal(panel.embeds[0].toJSON().image.url, "attachment://" + file.name);
+    assert.ok(panel.files[0].description.length > 0);
+    assert.equal(file.data.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.ok(file.data.length < 8 * 1024 * 1024);
+  }
+});
+
+test("missing permissions and rejected file uploads leave text and buttons intact", async () => {
+  const { EmbedBuilder } = require("discord.js");
+  const { sendPurgePanel } = require("../src/uglyPurgeArt");
+  const components = [{ type: 1 }];
+  for (const permitted of [false, true]) {
+    let attempts = 0;
+    const channel = {
+      client: { user: {} }, permissionsFor: () => ({ has: () => permitted }),
+      async send(payload) {
+        attempts++;
+        if (payload.files) throw Object.assign(new Error("file too large"), { status: 413 });
+        return payload;
+      },
+    };
+    const panel = await sendPurgePanel(channel, "lobby", new EmbedBuilder().setTitle("Purge"), { components });
+    assert.equal(attempts, permitted ? 2 : 1);
+    assert.equal(panel.components, components);
+    assert.equal(panel.embeds[0].toJSON().title, "Purge");
+    assert.equal(panel.embeds[0].toJSON().image, undefined);
+    assert.equal(panel.files, undefined);
+  }
 });

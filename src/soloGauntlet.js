@@ -64,6 +64,7 @@ const {
 } = require("./survival");
 const { SURVIVAL_ERAS, getSurvivalEraDefinition } = require("./survivalEras");
 const { LOBBY_ART, START_ART, naughtyListArtPayload } = require("./naughtyListArt");
+const { sendPurgePanel } = require("./uglyPurgeArt");
 const { normalizeEraKey } = require("./deathRace");
 const { normalizeEraPool, describeEraPool, chooseLobbyEra } = require("./survivalEraSelection");
 const { sendSquigwreckStartVideo } = require("./squigwreckMedia");
@@ -1098,18 +1099,27 @@ function withSurvivalEntryLock(lobby, action) {
   return result;
 }
 
+function postSurvivalPanel(channel, eraKey, stage, embed, { message, components } = {}) {
+  if (eraKey === "ugly_purge") {
+    return sendPurgePanel(channel, stage, embed, { message, components });
+  }
+  const payload = eraKey === "naughty_list"
+    ? naughtyListArtPayload(embed, stage === "lobby" ? LOBBY_ART : START_ART, channel, message)
+    : { embeds: [embed] };
+  if (components?.length) payload.components = components;
+  return message ? message.edit(payload) : channel.send(payload);
+}
+
 async function refreshSurvivalLobby(lobby, components) {
   if (lobby.game_status !== "lobby") return;
   const remaining = lobby.countdown_end ? lobby.countdown_end - Date.now() : undefined;
   const embed = buildSurvivalLobbyEmbed(lobby.settings, lobby.joined.size, remaining);
   const message = lobby.join_message;
-  const payload = lobby.settings?.era_key === "naughty_list"
-    ? naughtyListArtPayload(embed, LOBBY_ART, message.channel, message)
-    : { embeds: [embed] };
-  await lobby.join_message.edit({
-    ...payload,
-    ...(components?.length ? { components } : {}),
-  }).catch(() => {});
+  const updated = await postSurvivalPanel(message.channel, lobby.settings?.era_key, "lobby", embed, {
+    message, components,
+  }).catch(() => null);
+  // Discord returns a new Message when an older lobby gains an attachment.
+  if (updated) lobby.join_message = updated;
 }
 
 async function addSurvivalPassEntries(lobby, channel) {
@@ -1266,10 +1276,7 @@ async function openSurvivalLobby(channel, createdBy, settings, options = {}) {
         .setURL(SURVIVAL_IMAGE_SUBMISSION_URL)
     );
 
-    const joinMessage = await channel.send({
-      ...(cfg.era_key === "naughty_list"
-        ? naughtyListArtPayload(joinEmbed, LOBBY_ART, channel)
-        : { embeds: [joinEmbed] }),
+    const joinMessage = await postSurvivalPanel(channel, cfg.era_key, "lobby", joinEmbed, {
       components: [joinRow, submitImagesRow],
     });
 
@@ -1688,9 +1695,7 @@ async function runSurvivalFromLobby(interaction, lobby) {
           .setImage("http://gifs.squigs.io/gifs/v-bullish-fly.gif")
           .setColor(0x2ecc71);
 
-  await channel.send(settings.era_key === "naughty_list"
-    ? naughtyListArtPayload(startEmbed, START_ART, channel)
-    : { embeds: [startEmbed] });
+  await postSurvivalPanel(channel, settings.era_key, "start", startEmbed);
 
   // For Squigwreck, add the playable racing intro before the first milestone.
   // Other eras still post their original start announcements unchanged.
