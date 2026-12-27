@@ -18,9 +18,9 @@ const panels = {
   },
 };
 
-// These are built-in announcement images, separate from credited player art.
-async function sendPurgePanel(channel, stage, embed, { message, components } = {}) {
-  const { name, description } = panels[stage];
+// These are built-in images, separate from credited player art.
+async function sendPurgePanel(channel, stage, embed, { message, components, scene } = {}) {
+  const { name, description } = stage === "round" ? scene : panels[stage];
   const post = (payload) => message ? message.edit(payload) : channel.send(payload);
   const payload = { embeds: [embed], ...(components?.length ? { components } : {}) };
   const attached = message?.attachments?.some(file => file.name === name);
