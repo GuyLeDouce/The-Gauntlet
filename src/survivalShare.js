@@ -15,6 +15,7 @@ const FLAVOR = Object.freeze({
   movie_theater: ["I survived the screening and won Movie Theater!", "Finished {place} in Movie Theater. Didn't survive to the credits."],
   airport: ["Last passenger standing. I won Airport!", "Finished {place} in Airport. My Squig has been permanently delayed."],
   zombie_apocalypse: ["Outlived the outbreak. I won Zombie Apocalypse!", "Finished {place} in Zombie Apocalypse. The undead left a terrible review."],
+  ugly_purge: ["I survived The Ugly Purge. All it cost me was every friend I had.", "Finished {place} in The Ugly Purge. I know who did it. See you next game."],
   naughty_list: ["The only Squig on the Nice List. I won Christmas!", "Finished {place} and made the Naughty List. Squig Santa has receipts."],
 });
 function buildSurvivalShareText(result = {}) {
