@@ -64,7 +64,7 @@ function loadController() {
         buy: (...args) => passBuy(...args),
         approve: (...args) => passApprove(...args),
       } };
-      if (["./survivalPassPanel", "./survivalPassAdmin", "./naughtyListArt"].includes(name)) return localRequire(name);
+      if (["./survivalPassPanel", "./survivalPassAdmin", "./naughtyListArt", "./uglyPurgeArt"].includes(name)) return localRequire(name);
       if (name === "./survivalEraSelection") {
         const helpers = localRequire(name);
         return { ...helpers, chooseLobbyEra: settings => helpers.chooseLobbyEra(settings, max => eraRolls++ % max) };
@@ -419,14 +419,31 @@ async function main() {
   const purgeLobby = (await purge.test.openSurvivalLobby(channel, "admin", {
     type: "team_start", era_key: "ugly_purge", revives_enabled: true,
   })).lobby;
-  const purgeEmbed = publicMessages.slice(purgeStartIndex).find(p => p.embeds)?.embeds[0].toJSON();
+  const purgePost = publicMessages.slice(purgeStartIndex).find(p => p.embeds);
+  const purgeEmbed = purgePost.embeds[0].toJSON();
+  assert.equal(purgePost.files[0].name, "purge-lobby-open.png");
+  assert.ok(fs.statSync(purgePost.files[0].attachment).size > 0);
+  assert.equal(purgeEmbed.image.url, "attachment://purge-lobby-open.png");
+  assert.equal(purgePost.components[0].components[0].data.custom_id, "survive:join");
+  await purge.test.refreshSurvivalLobby(purgeLobby);
+  assert.equal(publicEdits.at(-1).files, undefined);
+  assert.equal(publicEdits.at(-1).embeds[0].toJSON().image.url, purgeEmbed.image.url);
+  purgeLobby.join_message.attachments.clear();
+  await purge.test.refreshSurvivalLobby(purgeLobby, purgePost.components);
+  assert.equal(publicEdits.at(-1).files[0].name, "purge-lobby-open.png");
+  assert.equal(publicEdits.at(-1).components, purgePost.components);
+  await purge.test.refreshSurvivalLobby(purgeLobby);
+  assert.equal(publicEdits.at(-1).files, undefined);
   assert.match(purgeEmbed.title, /The Ugly Purge/);
   assert.match(purgeEmbed.description, /!revive.*ON/);
   purgeLobby.joined.add(p1);
   await purge.test.startSurvivalFromLobby(null, purgeLobby);
   assert.equal(gameSettings.era_key, "ugly_purge");
   assert.equal(gameSettings.revives_enabled, true);
-  assert.ok(publicMessages.slice(purgeStartIndex).some(p => p.embeds?.[0]?.toJSON().title.includes("Sirens On")));
+  const purgeStart = publicMessages.slice(purgeStartIndex).find(p => p.embeds?.[0]?.toJSON().title.includes("Sirens On"));
+  assert.equal(purgeStart.files[0].name, "purge-game-start.png");
+  assert.ok(fs.statSync(purgeStart.files[0].attachment).size > 0);
+  assert.equal(purgeStart.embeds[0].toJSON().image.url, "attachment://purge-game-start.png");
   console.log("Survival control center checks passed.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

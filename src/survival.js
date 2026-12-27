@@ -16,6 +16,7 @@ const { sendSurvivalMilestone } = require("./milestoneRetention");
 const { addSurvivalArtCredit } = require("./survivalArtCredit");
 const { createNaughtyListStory, naughtyListRoundDelay, splitEmbedLines } = require("./naughtyList");
 const { ROUND_ART, WINNER_ART, naughtyListArtPayload } = require("./naughtyListArt");
+const { sendPurgePanel } = require("./uglyPurgeArt");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -1239,6 +1240,10 @@ async function runSurvival(channel, playerIds, settings = {}) {
       normalizedSettings
     );
     clearActiveSurvivalRun(channel.id);
+    if (isPurge) {
+      await sendPurgePanel(channel, "winner", purgeWinnerEmbed(eraDefinition, storyNameOf(alive[0]), true));
+      return;
+    }
     await channel.send({
       embeds: [
         normalizedSettings.era_key === "squigwreck"
@@ -1262,8 +1267,6 @@ async function runSurvival(channel, playerIds, settings = {}) {
               .setColor(0x9b59b6)
               .setImage(UGLY_CITY_FOUNDER_IMAGE_URL)
               .setFooter({ text: "Ugly City is complete. Unfortunately." })
-          : isPurge
-          ? purgeWinnerEmbed(eraDefinition, storyNameOf(alive[0]), true)
           : new EmbedBuilder()
               .setTitle("Squig Survival - Default Victory")
               .setDescription(
@@ -1834,9 +1837,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
   }
 
   if (isPurge) {
-    await channel.send({
-      embeds: [purgeWinnerEmbed(eraDefinition, storyNameOf(winnerId), uniquePlayers.length === 1)],
-    });
+    const winnerEmbed = purgeWinnerEmbed(eraDefinition, storyNameOf(winnerId), uniquePlayers.length === 1);
+    await sendPurgePanel(channel, "winner", winnerEmbed);
   }
 
   const lbLines = placements.map((id, index) => {
