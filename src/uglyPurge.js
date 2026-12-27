@@ -4,6 +4,20 @@ const sabotage = require("./purgeKills");
 const { hidingSpots, clumsiness } = require("./purgeMishaps");
 const { resurrections, failedRevives } = require("./purgeRevivals");
 
+const TARGET_PANELS = 25;
+const FINALISTS = 5;
+const MAX_BATCH = 24; // Leave space for mentions, lore and a revival in one Discord embed.
+
+function purgeEliminations(entrants, alive, panel) {
+  if (alive <= 1) return 0;
+  if (alive <= FINALISTS) return 1;
+  // Smaller lobbies run roughly two eliminations per panel before the final five.
+  // Recalculate from the living roster so revivals can fit into the remaining panels.
+  const groupPanels = Math.min(TARGET_PANELS - (FINALISTS - 1), Math.ceil((entrants - FINALISTS) / 2));
+  const remaining = Math.max(1, groupPanels - panel + 1);
+  return Math.min(MAX_BATCH, Math.ceil((alive - FINALISTS) / remaining));
+}
+
 // A separate shuffle per pool and game. Manual and automatic revivals draw
 // from the same deck. Never change the order of the shared source arrays.
 function createStoryPicker(shuffle) {
@@ -28,20 +42,30 @@ const milestoneStages = [
   ["Cleanup in Aisle Four", "The hardware store is out of axes. Plenty of left-handed shit, though."],
   ["Bunker Buddies", "The safe house has a strict capacity of twelve. Forty idiots clicked Going."],
   ["The Getaway", "Every vehicle in the city has been stolen except one manual transmission."],
+  ["Rush Hour", "Three getaway drivers are waving each other through a four-way stop."],
   ["Friendly Fire", "The matching team shirts seemed like such a good idea an hour ago."],
   ["Last Call", "The pub is serving doubles. The coroner is seeing them."],
+  ["The Lost and Found", "If you’re missing a left shoe, come down to the station. We’ve got 46 of them."],
+  ["Noise Complaint", "Someone called the cops on the Purge. Apparently the bass is keeping the baby up."],
   ["The Blackout", "Power is out across Ugly City. The guy in light-up shoes is shitting bricks."],
   ["Emergency Broadcast", "Please remain indoors. If you’re already indoors with Vince, use your judgment."],
   ["Open Season", "The bounty board has been replaced with a copy of the Discord member list."],
+  ["Cart Return", "A shopping cart just clocked 90 in a school zone. The driver got the quarter back."],
+  ["Damage Report", "Insurance would like everyone to stop describing tonight as a little fender bender."],
   ["The Maw Is Full", "For the first time in recorded history, The Maw has asked for a doggy bag."],
   ["No Vacancy", "The morgue is double parked all the way back to Ugly Labs."],
+  ["A Public Service Announcement", "Whoever stole the manhole covers, could you at least put the cones back?"],
   ["The Truce", "A citywide ceasefire lasted just long enough to take the group photo."],
+  ["The Evidence Locker", "A pink plunger has been linked to eleven separate incidents."],
+  ["The Early Edition", "The paper went to print too soon. Three obituaries just called in corrections."],
   ["The Morning Shift", "Sanitation workers have seen the street and voted unanimously to quit."],
   ["One Last Errand", "Somewhere out there, a very determined Squig is still looking for that hoodie."],
   ["False Alarm", "That was a kettle. The all-clear sounds a lot like a kettle."],
+  ["The Search Party", "Somebody found the siren. It’s listed in the marketplace as barely used."],
   ["Daybreak", "Daylight reveals just how many of those expensive masks came from the dollar store."],
   ["Overtime", "The Squig responsible for ending the Purge is currently outlined in chalk."],
-  ["Still Purging", "Until somebody finds the bloody siren, we’re doing this the hard way."],
+  ["Technical Difficulties", "The siren’s back on the roof. The extension cord is six inches short."],
+  ["Still Purging", "The entire city is now waiting on a Squig who said they’d be right back."],
 ].map(([title, flavor]) => ({ title, flavor }));
 
 const loreLines = [
@@ -109,6 +133,32 @@ const loreLines = [
   "🎟️ {player} is scalping tickets to a free evacuation.",
   "🚕 {player} rated the getaway driver one star for taking the scenic route.",
   "🧰 {player} has spent the entire Purge helping strangers start stolen cars.",
+  "📦 {player} looted a furniture store and is now looking for the little bag of screws.",
+  "🧲 {player} brought a fridge magnet to a knife fight. The cutlery drawer just moved.",
+  "🎳 {player} put the bumpers up on the getaway lane.",
+  "🕯️ {player} went to a candlelight vigil for the free lighter.",
+  "⛳ {player} called a mulligan on the first swing of the Purge.",
+  "🔑 {player} stole the keys to the city. They open one public washroom.",
+  "🎺 {player} is playing entrance music for anybody who comes out of the sewer.",
+  "📱 {player} has one percent battery left and is using it to argue in general chat.",
+  "🎂 {player} is still at the restaurant waiting for the free birthday dessert.",
+  "🛗 {player} pressed every floor on the way out. Pure evil.",
+  "🧢 {player} is selling hats that say I SURVIVED. No returns.",
+  "🦝 {player} lost a staring contest with a raccoon over the last hot dog.",
+  "🍟 {player} ordered a small fry. The cashier handed over the whole fryer.",
+  "🪑 {player} brought a folding chair to a fight and sat down for a bit.",
+  "🧽 {player} is wiping fingerprints off a snowball.",
+  "🎤 {player} got the entire street to stop fighting for the chorus.",
+  "🚲 {player} stole a tandem bike. Applications for the back seat are open.",
+  "🧳 {player} packed an emergency bag. It’s entirely charger cables.",
+  "🎣 {player} is fishing for loose change in the fountain with a hockey stick.",
+  "📬 {player} is putting everyone’s junk mail back in the same mailbox.",
+  "📹 {player} just asked the security camera if it got that in slow motion.",
+  "🚿 {player} is waiting for the police water cannon to warm up.",
+  "🍳 {player} looted a dozen eggs and is walking home very, very carefully.",
+  "🥁 {player} is trying to sneak a drum kit down a fire escape.",
+  "🚦 {player} actually stopped at a red light. The crowd is booing.",
+  "🪣 {player} is collecting rainwater in a stolen colander. Could be here a while.",
 ];
 
 const UGLY_PURGE_ERA = {
@@ -128,6 +178,7 @@ const UGLY_PURGE_ERA = {
   loreLines,
   stories: { hidingSpots, clumsiness, sabotage, resurrections },
   createStoryPicker,
+  purgeEliminations,
 };
 
 module.exports = { UGLY_PURGE_ERA, failedRevives };

@@ -15,14 +15,14 @@ const pools = [
   [era.stories.hidingSpots, 80, ["{victim}"]],
   [era.stories.resurrections, 100, ["{victim}"]],
   [getSurvivalReviveFailLore(key), 35, ["{player}"]],
-  [era.loreLines, 64, ["{player}"]],
+  [era.loreLines, 90, ["{player}"]],
 ];
 
 test("Purge is a selectable normal era with unique lines and the right roles", () => {
   assert.equal(chooseLobbyEra({ era_keys: [key] }).era, "The Ugly Purge");
   assert.equal(chooseLobbyEra({ era_keys: ["day_one", key] }, () => 1).era_key, key);
   assert.equal(era.mode, undefined);
-  assert.equal(era.milestoneStages.length, 20);
+  assert.ok(new Set(era.milestoneStages.map(stage => stage.title)).size >= 30);
   const seen = new Set();
   for (const [pool, minimum, roles] of pools) {
     assert.ok(pool.length >= minimum);
@@ -136,14 +136,35 @@ async function play(count, { chaos = false, rolls = [], manual = false } = {}) {
   return { rounds, story, replies };
 }
 
-test("1–500 player games show every elimination, including across Discord pages", async () => {
-  for (const count of [1, 2, 6, 36, 500]) {
+const killsByPanel = rounds => rounds.map(round => (round.description.match(/💀 /g) || []).length);
+
+test("Purge scales smaller games and gives 60–500 entrants 25 panels before revivals", async () => {
+  for (const [count, panels] of [[1, 0], [2, 1], [5, 4], [6, 5], [20, 12], [36, 20],
+    [59, 25], [60, 25], [61, 25], [80, 25], [100, 25], [150, 25], [500, 25]]) {
     const { rounds, story } = await play(count);
     assert.equal((story.match(/💀 /g) || []).length, count - 1);
     assert.equal(new Set(story.match(/~~Test Squig \d+~~/g)).size, count - 1);
-    if (count === 500) assert.ok(rounds.some(p => p.title.includes("continued")));
-    if (count === 36) assert.equal(rounds[0].description.match(/💀 /g).length, 12);
+    assert.equal(rounds.length, panels, String(count));
+    assert.equal(new Set(rounds.map(r => r.title)).size, panels);
+    assert.ok(rounds.every(r => !r.title.includes("continued")));
+    const kills = killsByPanel(rounds);
+    if (count >= 5) assert.deepEqual(kills.slice(-4), [1, 1, 1, 1]);
+    if (count === 60) assert.deepEqual(kills, [...Array(13).fill(3), ...Array(8).fill(2), 1, 1, 1, 1]);
+    if (count === 36) assert.equal(kills[0], 2);
   }
+});
+
+test("Purge accounts for early revivals and gives late revivals their own panels", async () => {
+  const rolls = [1, ...Array.from({ length: 25 }, (_, i) => [0, 5, 11, 16, 23].includes(i) ? 0 : 999999)];
+  const { rounds, story } = await play(60, { rolls });
+  const kills = killsByPanel(rounds);
+  assert.equal(kills.length, 26);
+  assert.equal(kills.reduce((a, b) => a + b, 0), 64);
+  assert.deepEqual(kills.slice(-5), [1, 1, 1, 1, 1]);
+  assert.equal(story.match(/RESURRECTION!/g).length, 5);
+});
+
+test("Creator Chaos stays at one elimination per panel", async () => {
   const chaos = await play(30, { chaos: true });
   assert.equal(chaos.rounds.length, 29);
   for (const round of chaos.rounds) assert.equal(round.description.match(/💀 /g).length, 1);
@@ -152,7 +173,7 @@ test("1–500 player games show every elimination, including across Discord page
 test("standard automatic and !revive paths use Purge lines and respect the attempt cap", async () => {
   // The first roll is the test run ID. One automatic success, then no more.
   const auto = await play(9, { rolls: [1, 179999, 180000] });
-  assert.ok(auto.story.includes(era.stories.resurrections.at(-1).replace("{victim}", "Test Squig 7")));
+  assert.ok(auto.story.includes(era.stories.resurrections.at(-1).replace("{victim}", "Test Squig 8")));
   assert.equal(auto.story.match(/💀 /g).length, 9);
   const manual = await play(9, { manual: true, rolls: [1, 180000, 80000, 79999] });
   const mention = "<@100000000000000008>";
