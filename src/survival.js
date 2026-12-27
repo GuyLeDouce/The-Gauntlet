@@ -1585,6 +1585,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
     const lines = [];
     const killsThisRound = creatorChaosActive
       ? 1
+      : isPurge
+      ? eraDefinition.purgeEliminations(uniquePlayers.length, alive.length, milestone)
       : Math.max(1, Math.floor(alive.length / 3));
 
     // --- ELIMINATIONS ---
