@@ -9,6 +9,7 @@ const { join } = require("node:path");
 const { chooseLobbyEra } = require("../src/survivalEraSelection");
 const { getSurvivalEraDefinition, getSurvivalReviveFailLore } = require("../src/survivalEras");
 const { createPurgeSceneDeck } = require("../src/purgeSceneDeck");
+const { createPurgeBounties, describePurgeBounties, bountyBreakdown, bountySummary } = require("../src/purgeBounties");
 const scenes = require("../src/purgeScenes.json");
 
 const key = "ugly_purge";
@@ -147,6 +148,153 @@ test("payouts match Day One, including the five-player cutoff and bonuses", () =
       assert.deepEqual(payouts(key), payouts("day_one"));
     }
   }
+});
+
+const guyId = "826581856400179210";
+const bountySource = "survival_purge_bounty";
+
+test("bounties survive multiple lives and concurrent settlement calls pay just once", async () => {
+  const game = createPurgeBounties(37);
+  game.recordDeath(guyId, "A");
+  game.recordRevival(guyId);
+  game.recordDeath("A", null);
+  game.recordRevival("A");
+  game.recordDeath(guyId, "A");
+  game.recordDeath("A", "B");
+  const placements = ["B", "A", guyId, "A"];
+  const calls = [];
+  const pay = async row => {
+    calls.push(row.userId);
+    return row.userId !== "B";
+  };
+  const first = game.settle(placements, pay);
+  const second = game.settle(placements, pay);
+  assert.equal(first, second);
+  const result = await first;
+  assert.equal(await game.settle(placements, pay), result);
+  assert.deepEqual(calls, ["B", "A", guyId]);
+  assert.deepEqual([...result.paid], [["A", 2 * 37 + 400 + 500 + 10 + 15], [guyId, 15]]);
+  assert.equal(result.unconfirmed, 1);
+  assert.equal(result.total, 1014);
+  const row = bountyBreakdown(result.awards.get("A"));
+  assert.match(row, /🔪×2.*💀×1.*🧟×1.*🎯\+400.*🩸\+500.*\+999/);
+  const summary = bountySummary(result).join("\n");
+  assert.match(summary, /Most kills \(2\).*<@A>/);
+  assert.match(summary, /Killed GuyLeDouce.*<@A>/);
+  assert.match(summary, /1014 \$CHARM/);
+  assert.match(summary, /1 bounty payment unconfirmed/);
+  assert.match(describePurgeBounties(37), /Kill \+37/);
+  assert.equal(createPurgeBounties(37).finish(placements).size, 0);
+});
+
+// Exercise the live settlement path with local doubles only. With the default
+// maximum rolls, the last player dies and the preceding player gets the kill.
+async function playForRewards(players, {
+  rolls = [], category = 2, manual = false, failId, settings = {},
+} = {}) {
+  const transfers = [];
+  const kills = [];
+  const noop = () => {};
+  const game = loadGame(rolls, {
+    "./survivalStore": { survivalStore: {
+      createGame: async () => 42, recordJoin: noop, addDeath: noop, setPlacement: noop, addImageUse: noop,
+      addElimination: (_, id) => kills.push(id),
+    } },
+    "./drip": {
+      async rewardCharmAmount({ source, userId, amount }) {
+        transfers.push({ source, userId, amount });
+        return { ok: !(source === bountySource && userId === failId) };
+      },
+      logCharmReward: noop,
+    },
+    "@napi-rs/canvas": {
+      loadImage: noop,
+      createCanvas: () => ({
+        getContext: () => ({ drawImage: noop, fillRect: noop, beginPath: noop, arc: noop,
+          fill: noop, stroke: noop, fillText: noop }),
+        toBuffer: () => null,
+      }),
+    },
+  }, category);
+  const channel = {
+    id: "rewards",
+    client: { users: { fetch: async id => ({ username: id }) } },
+    async send(payload) {
+      if (manual && payload.embeds?.[0]?.data.title?.startsWith("🚨 The Ugly Purge -")) {
+        manual = false;
+        const message = { channel, author: { id: players.at(-1) } };
+        await game.handlePublicReviveCommand(message);
+        await game.handlePublicReviveCommand(message);
+      }
+      return { edit: noop };
+    },
+  };
+  await game.runSurvival(channel, players, {
+    era_key: key, pool_increment: 70, bonus_active: true, bonus_multiplier: 2,
+    bonus_required_players: 6, ...settings,
+  });
+  const bounties = transfers.filter(t => t.source === bountySource);
+  assert.equal(new Set(bounties.map(t => t.userId)).size, bounties.length);
+  return {
+    transfers, kills, bounties: Object.fromEntries(bounties.map(t => [t.userId, t.amount])),
+    share: id => game.getSurvivalShareData("game-42", id)?.result,
+  };
+}
+
+test("Purge bounties stack on the boosted podium and follow each kill and successful revival", async () => {
+  const players = ["101", "102", "103", "104", "105", guyId];
+  // Guy returns automatically or via a failed !revive followed by a successful one.
+  for (const options of [{ rolls: [0] }, { rolls: [999999, 80000, 79999], manual: true }]) {
+    const { transfers, kills, bounties, share } = await playForRewards(players, options);
+    assert.deepEqual(kills, ["105", "105", "104", "103", "102", "101"]);
+    assert.deepEqual(transfers.slice(0, 3), [
+      { source: "survival", userId: "101", amount: 420 },
+      { source: "survival", userId: "102", amount: 252 },
+      { source: "survival", userId: "103", amount: 168 },
+    ]);
+    assert.equal(transfers.length, 9);
+    assert.deepEqual(bounties, {
+      101: 70, 102: 70, 103: 70, 104: 70, 105: 2 * (70 + 200) + 500, [guyId]: 15,
+    });
+    assert.equal(share("101").payout, 490);
+    assert.equal(share("105").payout, 1040);
+    assert.equal(share(guyId).payout, 15);
+  }
+});
+
+test("all 59 kills pay across 25 panels, including the kills without their own illustration", async () => {
+  const players = Array.from({ length: 60 }, (_, i) => String(100000000000000000n + BigInt(i)));
+  // A neighbouring snowflake must not receive Guy's special treatment.
+  players[59] = "826581856400179211";
+  const { bounties, kills } = await playForRewards(players);
+  assert.equal(kills.length, 59);
+  assert.equal(Object.keys(bounties).length, 59);
+  assert.equal(Object.values(bounties).reduce((sum, amount) => sum + amount, 0), 59 * 70 + 500);
+});
+
+test("both self-elimination categories pay Guy only the self bounty and produce no kill leader", async () => {
+  for (const category of [0, 1]) {
+    const { bounties, kills } = await playForRewards(["101", guyId], { category });
+    assert.deepEqual(kills, []);
+    assert.deepEqual(bounties, { [guyId]: 10 });
+  }
+});
+
+test("a failed bounty never inflates a share, triggers a retry or blocks the other tied killers", async () => {
+  const { bounties, share } = await playForRewards(["101", "102", "103", "104"], { failId: "102" });
+  assert.deepEqual(bounties, { 101: 237, 102: 237, 103: 236 });
+  assert.equal(share("101").payout, 280 + 237);
+  assert.equal(share("102").payout, 0);
+  assert.equal(share("103").payout, 236);
+});
+
+test("simulation sends no transfers and normal Day One kills never get Purge bounties", async () => {
+  const players = ["101", guyId];
+  const simulation = await playForRewards(players, { settings: { test_mode: true } });
+  assert.deepEqual(simulation.transfers, []);
+  const other = await playForRewards(players, { settings: { era_key: "day_one" } });
+  assert.deepEqual(other.kills, ["101"]);
+  assert.deepEqual(other.bounties, {});
 });
 
 async function play(count, { chaos = false, rolls = [], manual = false, category = 2 } = {}) {
