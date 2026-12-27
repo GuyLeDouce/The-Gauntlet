@@ -3,12 +3,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { createHash } = require("node:crypto");
 const { createRequire } = require("node:module");
+const { join } = require("node:path");
 const { chooseLobbyEra } = require("../src/survivalEraSelection");
 const { getSurvivalEraDefinition, getSurvivalReviveFailLore } = require("../src/survivalEras");
+const { createPurgeSceneDeck } = require("../src/purgeSceneDeck");
+const scenes = require("../src/purgeScenes.json");
 
 const key = "ugly_purge";
 const era = getSurvivalEraDefinition(key);
+const sceneByName = new Map(scenes.map(scene => [scene.name, scene]));
+const scenePath = name => join(__dirname, "..", "assets", "ugly-purge", name);
 const pools = [
   [era.stories.sabotage, 120, ["{killer}", "{victim}"]],
   [era.stories.clumsiness, 80, ["{victim}"]],
@@ -17,6 +23,56 @@ const pools = [
   [getSurvivalReviveFailLore(key), 35, ["{player}"]],
   [era.loreLines, 90, ["{player}"]],
 ];
+
+test("each Purge scene has its own non-Legend Squig, artwork and matching event roles", () => {
+  // UglyDex data/squigs.json, records flagged legendary.
+  const legends = new Set([
+    69, 147, 221, 550, 558, 1374, 1497, 1619, 1742, 1865, 1988, 2111, 2233, 2356, 2479, 2602,
+    2725, 2848, 2970, 3093, 3216, 3339, 3462, 3584, 3707, 3830, 3953, 4076, 4198, 4321, 4444,
+  ]);
+  assert.equal(sceneByName.size, scenes.length);
+  assert.equal(new Set(scenes.map(s => s.tokenId)).size, scenes.length);
+  const images = new Set();
+  const templates = new Set();
+  for (const { name, tokenId, description, kill, self, revive } of scenes) {
+    assert.ok(Number.isInteger(tokenId) && tokenId >= 1 && tokenId <= 4444 && !legends.has(tokenId), name);
+    assert.match(name, /^round-[a-z0-9-]+\.webp$/);
+    assert.ok(description.trim().length > 0 && description.length <= 1024, name);
+    assert.deepEqual(kill.match(/\{[^}]+\}/g)?.sort(), ["{killer}", "{victim}"], name);
+    assert.deepEqual(self.match(/\{[^}]+\}/g), ["{victim}"], name);
+    if (revive) assert.deepEqual(revive.match(/\{[^}]+\}/g), ["{victim}"], name);
+    for (const line of [kill, self, revive].filter(Boolean)) {
+      assert.ok(line.length <= 110 && !/[@\r\n~*]/.test(line), line);
+      assert.ok(!templates.has(line), line);
+      templates.add(line);
+    }
+    const file = fs.readFileSync(scenePath(name));
+    assert.ok(file.length > 20 && file.length < 8 * 1024 * 1024, name);
+    assert.equal(file.toString("ascii", 0, 4), "RIFF", name);
+    assert.equal(file.readUInt32LE(4) + 8, file.length, name);
+    assert.equal(file.toString("ascii", 8, 15), "WEBPVP8", name);
+    images.add(createHash("sha256").update(file).digest("hex"));
+  }
+  assert.equal(images.size, scenes.length);
+});
+
+test("scene decks reserve revival art, share no state and never recycle a used image", () => {
+  const fresh = () => createPurgeSceneDeck(pool => [...pool]);
+  const deck = fresh();
+  const other = fresh();
+  const seen = new Set();
+  const ordinary = scenes.filter(s => !s.revive).length;
+  for (let i = 0; i < scenes.length; i++) {
+    const type = i < ordinary ? (i % 2 ? "self" : "kill") : "revive";
+    const scene = deck.take(type);
+    assert.ok(scene[type]);
+    assert.equal(Boolean(scene.revive), type === "revive");
+    seen.add(scene.name);
+  }
+  assert.equal(seen.size, scenes.length);
+  for (const type of ["kill", "self", "revive"]) assert.equal(deck.take(type), null);
+  assert.ok(other.take("revive").revive);
+});
 
 test("Purge is a selectable normal era with unique lines and the right roles", () => {
   assert.equal(chooseLobbyEra({ era_keys: [key] }).era, "The Ugly Purge");
@@ -56,7 +112,7 @@ test("each game exhausts its own pools, including across the reshuffle boundary"
 
 // Exercise the production loop and Discord builders. Do not connect to Discord,
 // the database, canvas or DRIP. Control the probability rolls, not the results.
-function loadGame(probabilities = [], overrides = {}) {
+function loadGame(probabilities = [], overrides = {}, category = 2) {
   const filename = require.resolve("../src/survival");
   const localRequire = createRequire(filename);
   const context = {
@@ -67,6 +123,7 @@ function loadGame(probabilities = [], overrides = {}) {
       if (name === "crypto") return {
         randomInt(min, max) {
           if (min === 1_000_000 && probabilities.length) return probabilities.shift();
+          if (min === 3 && max === undefined) return category;
           return (max ?? min) - 1;
         },
       };
@@ -92,8 +149,8 @@ test("payouts match Day One, including the five-player cutoff and bonuses", () =
   }
 });
 
-async function play(count, { chaos = false, rolls = [], manual = false } = {}) {
-  const game = loadGame(rolls);
+async function play(count, { chaos = false, rolls = [], manual = false, category = 2 } = {}) {
+  const game = loadGame(rolls, {}, category);
   const players = Array.from({ length: count }, (_, i) => String(100000000000000000n + BigInt(i)));
   const pages = [];
   const replies = [];
@@ -107,6 +164,14 @@ async function play(count, { chaos = false, rolls = [], manual = false } = {}) {
         assert.equal(payload.files[0].name, "purge-last-squig-standing.png");
         assert.ok(fs.statSync(payload.files[0].attachment).size > 0);
         assert.equal(page.image.url, "attachment://purge-last-squig-standing.png");
+      } else if (page.title.startsWith("🚨 The Ugly Purge -")) {
+        assert.equal(payload.files.length, 1);
+        const [file] = payload.files;
+        const scene = sceneByName.get(file.name);
+        assert.ok(scene, file.name);
+        assert.equal(file.attachment, scenePath(scene.name));
+        assert.equal(file.description, scene.description);
+        assert.equal(page.image.url, "attachment://" + scene.name);
       } else {
         assert.equal(payload.files, undefined);
       }
@@ -132,6 +197,21 @@ async function play(count, { chaos = false, rolls = [], manual = false } = {}) {
     assert.doesNotMatch(page.description, /\{(victim|killer|player)\}/);
   }
   const rounds = pages.filter(p => p.title.startsWith("🚨 The Ugly Purge -"));
+  assert.equal(new Set(rounds.map(p => p.image.url)).size, rounds.length);
+  for (const page of rounds) {
+    const scene = sceneByName.get(page.image.url.slice("attachment://".length));
+    // Match the actual, fully revealed Discord lines, including the roles and strikethrough.
+    const lines = page.description.split("\n");
+    const matches = lines.some(line => {
+      if (line.startsWith("✨ **") && line.endsWith("**")) {
+        return line.slice("✨ **".length, -2).replace(/Test Squig \d+/g, "{victim}") === scene.revive;
+      }
+      if (!line.startsWith("💀 ")) return false;
+      return line.slice("💀 ".length).replace(/~~Test Squig \d+~~/g, "{victim}")
+        .replace(/Test Squig \d+/g, "{killer}") === scene[category === 2 ? "kill" : "self"];
+    });
+    assert.ok(matches, scene.name + " should illustrate one of the events in " + page.description);
+  }
   const story = rounds.map(p => p.description).join("\n");
   return { rounds, story, replies };
 }
@@ -170,10 +250,23 @@ test("Creator Chaos stays at one elimination per panel", async () => {
   for (const round of chaos.rounds) assert.equal(round.description.match(/💀 /g).length, 1);
 });
 
+test("60 players get distinct event illustrations even with repeated revivals and Creator Chaos", async () => {
+  for (const category of [0, 1]) await play(60, { category });
+  const { rounds } = await play(60, { chaos: true, rolls: [1, ...Array(16).fill(0)] });
+  assert.equal(rounds.length, 75);
+  assert.equal(rounds.filter(p => p.description.includes("RESURRECTION!")).length, 16);
+  // Force revivals beyond the supply of comeback art. Those panels still
+  // illustrate a real death, all the way to the last unused scene.
+  const longGame = await play(60, { chaos: true, rolls: [1, ...Array(41).fill(0)] });
+  assert.equal(longGame.rounds.length, 100);
+  assert.equal(longGame.rounds.filter(p => p.description.includes("RESURRECTION!")).length, 41);
+});
+
 test("standard automatic and !revive paths use Purge lines and respect the attempt cap", async () => {
   // The first roll is the test run ID. One automatic success, then no more.
   const auto = await play(9, { rolls: [1, 179999, 180000] });
-  assert.ok(auto.story.includes(era.stories.resurrections.at(-1).replace("{victim}", "Test Squig 8")));
+  const scene = sceneByName.get(auto.rounds[0].image.url.slice("attachment://".length));
+  assert.ok(auto.rounds[0].description.includes(scene.revive.replace("{victim}", "Test Squig 8")));
   assert.equal(auto.story.match(/💀 /g).length, 9);
   const manual = await play(9, { manual: true, rolls: [1, 180000, 80000, 79999] });
   const mention = "<@100000000000000008>";

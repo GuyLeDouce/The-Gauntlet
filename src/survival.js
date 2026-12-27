@@ -17,6 +17,7 @@ const { addSurvivalArtCredit } = require("./survivalArtCredit");
 const { createNaughtyListStory, naughtyListRoundDelay, splitEmbedLines } = require("./naughtyList");
 const { ROUND_ART, WINNER_ART, naughtyListArtPayload } = require("./naughtyListArt");
 const { sendPurgePanel } = require("./uglyPurgeArt");
+const { createPurgeSceneDeck } = require("./purgeSceneDeck");
 const { normalizeEraKey } = require("./deathRace");
 const { MILESTONES: SQUIGWRECK_MILESTONES, VICTORY: SQUIGWRECK_VICTORY } = require("./deathRaceNarrative");
 const { createRaceNarrativeState, buildRaceRoundNarrative } = require("./deathRaceScenarios");
@@ -1575,6 +1576,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
     }
   } else {
   let milestone = 1;
+  const sceneDeck = isPurge ? createPurgeSceneDeck(shuffle) : null;
 
   while (alive.length > 1) {
     const activeRunAtStart = activeSurvivalRuns.get(channel.id);
@@ -1588,6 +1590,8 @@ async function runSurvival(channel, playerIds, settings = {}) {
       : isPurge
       ? eraDefinition.purgeEliminations(uniquePlayers.length, alive.length, milestone)
       : Math.max(1, Math.floor(alive.length / 3));
+    const featuredIndex = isPurge ? cryptoRandomInt(killsThisRound) : -1;
+    let featuredDeath;
 
     // --- ELIMINATIONS ---
     for (let i = 0; i < killsThisRound && alive.length > 1; i++) {
@@ -1611,46 +1615,48 @@ async function runSurvival(channel, playerIds, settings = {}) {
       }
 
       const category = cryptoRandomInt(3);
-      let text;
-
-      if (category === 0) {
-        // Hiding spot
-        text = format(pickStory(hidingSpots), victimId, null, storyNameOf);
-      } else if (category === 1) {
-        // Clumsiness
-        text = format(pickStory(clumsiness), victimId, null, storyNameOf);
+      const killerId = category === 2 && alive.length ? alive[cryptoRandomInt(alive.length)] : null;
+      const pool = killerId ? sabotage : category === 0 ? hidingSpots : clumsiness;
+      if (i === featuredIndex) {
+        // Wait for the revival roll before drawing this line's template.
+        featuredDeath = { victimId, killerId, pool };
+        lines.push(null);
       } else {
-        // Sabotage - needs a killer if possible
-        if (alive.length === 0) {
-          text = format(pickStory(clumsiness), victimId, null, storyNameOf);
-        } else {
-          const killerId = alive[cryptoRandomInt(alive.length)];
-          text = format(pickStory(sabotage), victimId, killerId, storyNameOf);
-          if (gameId) {
-            await survivalStore.addElimination(gameId, killerId, 1);
-          }
-        }
+        lines.push(`💀 ${format(pickStory(pool), victimId, killerId, storyNameOf)}`);
       }
-
-      // 💀 Death line
-      lines.push(`💀 ${text}`);
+      if (gameId && killerId) {
+        await survivalStore.addElimination(gameId, killerId, 1);
+      }
     }
 
     // --- RESURRECTION CHANCE ---
+    let revivedId;
     if (
       eliminated.length > 0 &&
       resurrections.length > 0 &&
       chance(0.18) // ~18% chance per milestone
     ) {
       const revivedIndex = cryptoRandomInt(eliminated.length);
-      const revivedId = eliminated.splice(revivedIndex, 1)[0];
+      revivedId = eliminated.splice(revivedIndex, 1)[0];
       alive.push(revivedId);
       const activeRun = activeSurvivalRuns.get(channel.id);
       if (activeRun) {
         activeRun.aliveSet = new Set(alive);
       }
+    }
 
-      const resurrectionTemplate = pickStory(resurrections);
+    // Each scene supplies the exact line used for its illustration. It can
+    // never change the victim, the killer, or whether a revival happened.
+    const revivalScene = revivedId && sceneDeck?.take("revive");
+    const role = featuredDeath?.killerId ? "kill" : "self";
+    const scene = revivalScene || sceneDeck?.take(role);
+    if (featuredDeath) {
+      const { victimId, killerId, pool } = featuredDeath;
+      const template = scene && !revivalScene ? scene[role] : pickStory(pool);
+      lines[featuredIndex] = `💀 ${format(template, victimId, killerId, storyNameOf)}`;
+    }
+    if (revivedId) {
+      const resurrectionTemplate = revivalScene?.revive || pickStory(resurrections);
       // Revived Squig should appear normally (no strikethrough)
       const resurrectionText = resurrectionTemplate.replace(
         /{victim}/g,
@@ -1661,6 +1667,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
       lines.push("🌟 **RESURRECTION!**");
       lines.push(`✨ **${resurrectionText}**`);
     }
+    const sceneLine = revivalScene ? lines.at(-1) : lines[featuredIndex];
 
     // --- LORE-ONLY LINES ---
     const loreCount = creatorChaosActive ? 2 : randInt(2, 3);
@@ -1687,25 +1694,27 @@ async function runSurvival(channel, playerIds, settings = {}) {
         .setStyle(ButtonStyle.Secondary)
     );
 
-    let imageUrl = null;
-    const milestoneImage = eraDefinition.milestoneImage;
-    if (
-      milestoneImage?.urlPrefix &&
-      Number.isInteger(milestoneImage.minTokenId) &&
-      Number.isInteger(milestoneImage.maxTokenId) &&
-      milestoneImage.maxTokenId >= milestoneImage.minTokenId
-    ) {
-      const tokenId = cryptoRandomInt(
-        milestoneImage.minTokenId,
-        milestoneImage.maxTokenId + 1
-      );
-      imageUrl = `${milestoneImage.urlPrefix}${tokenId}${milestoneImage.urlSuffix || ""}`;
-    } else if (milestone === 1 && !useEraLockedImagesOnly) {
-      imageUrl = SHARED_LOCKED_FIRST_IMAGE;
-    } else if (activeRunState.stageImagePool.length) {
-      imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
+    if (!isPurge) {
+      let imageUrl = null;
+      const milestoneImage = eraDefinition.milestoneImage;
+      if (
+        milestoneImage?.urlPrefix &&
+        Number.isInteger(milestoneImage.minTokenId) &&
+        Number.isInteger(milestoneImage.maxTokenId) &&
+        milestoneImage.maxTokenId >= milestoneImage.minTokenId
+      ) {
+        const tokenId = cryptoRandomInt(
+          milestoneImage.minTokenId,
+          milestoneImage.maxTokenId + 1
+        );
+        imageUrl = `${milestoneImage.urlPrefix}${tokenId}${milestoneImage.urlSuffix || ""}`;
+      } else if (milestone === 1 && !useEraLockedImagesOnly) {
+        imageUrl = SHARED_LOCKED_FIRST_IMAGE;
+      } else if (activeRunState.stageImagePool.length) {
+        imageUrl = takeRunImage(activeRunState, "stageImagePool", "stageImageBag");
+      }
+      await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
     }
-    await setStandardSurvivalRoundImage(channel, activeRunState, embed, imageUrl);
 
     const baseDesc = stage.flavor ? `_${stage.flavor}_\n` : "";
     embed.setDescription(baseDesc.trim());
@@ -1725,8 +1734,16 @@ async function runSurvival(channel, playerIds, settings = {}) {
       });
     }
 
+    // In an unusually long round, keep the art on the page showing its line.
+    const scenePage = scene
+      ? splitEmbedLines([baseDesc.trim(), ...lines]).findIndex(body => body.includes(sceneLine))
+      : -1;
+    let pageNumber = 0;
+    const sendPage = page => pageNumber++ === scenePage
+      ? sendPurgePanel(channel, "round", page, { scene })
+      : sendSurvivalMilestone(channel, { embeds: [page] }, activeRunState, eraDefinition);
     let page = embed;
-    let msg = await sendSurvivalMilestone(channel, { embeds: [page] }, activeRunState, eraDefinition);
+    let msg = await sendPage(page);
     let description = baseDesc.trim();
     for (const line of lines) {
       await sleep(REVEAL_DELAY_MS);
@@ -1740,7 +1757,7 @@ async function runSurvival(channel, playerIds, settings = {}) {
           .setColor(eraDefinition.color)
           .setFooter({ text: `${eraLabel} - ${remainingText}` })
           .setDescription(description);
-        msg = await sendSurvivalMilestone(channel, { embeds: [page] }, activeRunState, eraDefinition);
+        msg = await sendPage(page);
         continue;
       }
       description = next;

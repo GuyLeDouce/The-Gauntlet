@@ -1,0 +1,722 @@
+[
+  {
+    "tokenId": 2086,
+    "name": "round-piano.webp",
+    "description": "Squig #2086. A cowboy plays harmonica under a falling piano.",
+    "kill": "{killer} accompanied {victim} on piano. From the fourth floor.",
+    "self": "{victim} played harmonica in a piano loading zone. Hell of a duet."
+  },
+  {
+    "tokenId": 4068,
+    "name": "round-bowling.webp",
+    "description": "Squig #4068. A pink beanie flies down the lane into the pins.",
+    "kill": "{killer} bowled a perfect strike with {victim}. The rental shoes are still missing.",
+    "self": "{victim} forgot to let go of the ball. Best game of their life. Last one too."
+  },
+  {
+    "tokenId": 1355,
+    "name": "round-raccoons.webp",
+    "description": "Squig #1355. Raccoons catch a blue-capped Squig in their dumpster.",
+    "kill": "{killer} locked {victim} in a dumpster with the entire raccoon union.",
+    "self": "{victim} hid in a dumpster. The tenants had tiny hands and zero patience."
+  },
+  {
+    "tokenId": 121,
+    "name": "round-saucer.webp",
+    "description": "Squig #121. A flying saucer lifts a floating-brain elf off the street.",
+    "kill": "{killer} traded {victim} to a UFO for a ride home. Still had to walk.",
+    "self": "{victim} stood in a tractor beam for the lighting. Lovely final selfie."
+  },
+  {
+    "tokenId": 2265,
+    "name": "round-baseball.webp",
+    "description": "Squig #2265. A mohawked robot faces a baseball bigger than the catcher.",
+    "kill": "{killer} pitched a baseball the size of a Buick. {victim} brought a glove.",
+    "self": "{victim} called “mine” on a two-ton baseball. Nobody argued."
+  },
+  {
+    "tokenId": 4301,
+    "name": "round-flytrap.webp",
+    "description": "Squig #4301. A gold Squig waters a very hungry Venus flytrap.",
+    "kill": "{killer} left {victim} in charge of feeding the flytrap. One serving did it.",
+    "self": "{victim} watered the Venus flytrap. It wanted something more filling."
+  },
+  {
+    "tokenId": 1417,
+    "name": "round-laundry.webp",
+    "description": "Squig #1417. An elf spins among socks in a washing machine.",
+    "kill": "{killer} put {victim} through a spin cycle. A single sock came back.",
+    "self": "{victim} climbed in the washer to find a sock. Now two things are missing."
+  },
+  {
+    "tokenId": 1778,
+    "name": "round-claw.webp",
+    "description": "Squig #1778. An arcade claw grabs a purple Squig among plush toys.",
+    "kill": "{killer} spent $43 winning {victim} from the claw machine. Left them in the chute.",
+    "self": "{victim} hid with the plushies. For once the fucking claw held on."
+  },
+  {
+    "tokenId": 3970,
+    "name": "round-toast.webp",
+    "description": "Squig #3970. A pink beanie pops up between slices of toast.",
+    "kill": "{killer} put {victim} in the toaster and hit the bagel setting. Twice.",
+    "self": "{victim} found a warm place to hide. Popped up at breakfast."
+  },
+  {
+    "tokenId": 2488,
+    "name": "round-walkies.webp",
+    "description": "Squig #2488. A tiny dog pilots a striped Squig on a chaotic walk.",
+    "kill": "{killer} yelled “squirrel” while {victim} was holding all the leashes.",
+    "self": "{victim} put the dog in charge of the walk. The dog had a score to settle."
+  },
+  {
+    "tokenId": 3895,
+    "name": "round-moose.webp",
+    "description": "Squig #3895. An elf in a Mountie hat rides a bucking moose.",
+    "kill": "{killer} slapped the moose {victim} was riding. New provincial distance record.",
+    "self": "{victim} tried to ride a moose home. The hat made it."
+  },
+  {
+    "tokenId": 77,
+    "name": "round-melon.webp",
+    "description": "Squig #77. A green Squig faces an avalanche of watermelons.",
+    "kill": "{killer} tipped the melon truck onto {victim}. The helmet was also fruit.",
+    "self": "{victim} picked a watermelon from the bottom of the stack. Big summer clearance."
+  },
+  {
+    "tokenId": 2822,
+    "name": "round-sewer.webp",
+    "description": "Squig #2822. A robot surfs a wave of green sewage.",
+    "kill": "{killer} flushed every toilet in Ugly City while {victim} was sewer surfing.",
+    "self": "{victim} caught a wave at the sewage plant. Shitty way to go."
+  },
+  {
+    "tokenId": 2704,
+    "name": "round-lamppost.webp",
+    "description": "Squig #2704. A green elf gets a golden tongue stuck to a frozen pole.",
+    "kill": "{killer} triple-dog-dared {victim} to lick a frozen pole. Spring is four months away.",
+    "self": "{victim} tested the temperature with their tongue. The pole is keeping it."
+  },
+  {
+    "tokenId": 1528,
+    "name": "round-shark.webp",
+    "description": "Squig #1528. A captain in a rowboat meets a much bigger set of jaws.",
+    "kill": "{killer} rubbed tuna all over the boat. The shark ate {victim} and left the tuna.",
+    "self": "{victim} went shark fishing in a dinghy. The shark went Squig fishing."
+  },
+  {
+    "tokenId": 3252,
+    "name": "round-jetpack.webp",
+    "description": "Squig #3252. A jetpack sends an astronaut hurtling at a donut sign.",
+    "kill": "{killer} aimed the jetpack at the donut sign. {victim} missed the hole.",
+    "self": "{victim} tried to fly through a neon donut. Should've gone with the jumbo."
+  },
+  {
+    "tokenId": 664,
+    "name": "round-octopus.webp",
+    "description": "Squig #664. A pirate finds tentacles guarding a treasure chest.",
+    "kill": "{killer} sold {victim} a treasure map. The octopus got a cut.",
+    "self": "{victim} opened a treasure chest and got eight arms' worth of bad news."
+  },
+  {
+    "tokenId": 2087,
+    "name": "round-manhole.webp",
+    "description": "Squig #2087. A purple Squig slips down an open manhole.",
+    "kill": "{killer} stole the manhole cover one step ahead of {victim}.",
+    "self": "{victim} checked how deep the manhole was. Still waiting on a number."
+  },
+  {
+    "tokenId": 1501,
+    "name": "round-steamroller.webp",
+    "description": "Squig #1501. A cone-hatted elf stands in a steamroller's path.",
+    "kill": "{killer} drove a steamroller over {victim}. The cone technically did its job.",
+    "self": "{victim} disguised themselves as a traffic cone. The road crew was behind schedule."
+  },
+  {
+    "tokenId": 1244,
+    "name": "round-bull.webp",
+    "description": "Squig #1244. A zombie in a pink cowboy hat gets bucked off a mechanical bull.",
+    "kill": "{killer} set the bull to bullshitter. {victim} landed in the next county.",
+    "self": "{victim} lasted eight seconds on the bull and twelve more in the air."
+  },
+  {
+    "tokenId": 1713,
+    "name": "round-gift.webp",
+    "description": "Squig #1713. A sprung boxing glove bursts out of a present.",
+    "kill": "{killer} sent {victim} a boxing glove in a box. Express delivery right to the face.",
+    "self": "{victim} opened their own booby-trapped gift to check if it worked. It did."
+  },
+  {
+    "tokenId": 229,
+    "name": "round-gold.webp",
+    "description": "Squig #229. A rainbow-headed elf stands under a falling pot of gold.",
+    "kill": "{killer} dropped the pot of gold on {victim}. Finders keepers.",
+    "self": "{victim} followed the rainbow. Should've looked up when the coins started falling."
+  },
+  {
+    "tokenId": 2143,
+    "name": "round-gum.webp",
+    "description": "Squig #2143. A pink bubblegum bubble swallows a Squig with pigtails.",
+    "kill": "{killer} swapped the gum for industrial bubble mix. {victim} is still expanding.",
+    "self": "{victim} blew a bubble bigger than their head. Then tried to get out."
+  },
+  {
+    "tokenId": 651,
+    "name": "round-chess.webp",
+    "description": "Squig #651. A crowned elf dodges toppling chess pieces.",
+    "kill": "{killer} took out {victim} with a two-ton rook. First time chess got a noise complaint.",
+    "self": "{victim} wore a crown on a giant chessboard. Checkmate, dumbass."
+  },
+  {
+    "tokenId": 1998,
+    "name": "round-boards.webp",
+    "description": "Squig #1998. A beer-helmeted elf flies through the hockey boards.",
+    "kill": "{killer} checked {victim} through the boards. The ref waved it off. So did the coroner.",
+    "self": "{victim} forgot how to stop on skates. The boards remembered."
+  },
+  {
+    "tokenId": 2656,
+    "name": "round-twister.webp",
+    "description": "Squig #2656. An umbrella hat takes flight beside a tornado.",
+    "kill": "{killer} opened the umbrella hat on {victim} mid-tornado. Free shipping to Manitoba.",
+    "self": "{victim} wore an umbrella hat into a tornado. Last seen overtaking a Cessna."
+  },
+  {
+    "tokenId": 451,
+    "name": "round-geese.webp",
+    "description": "Squig #451. A purple elf runs from a flock of Canada geese.",
+    "kill": "{killer} filled the pockets of {victim} with bread. The geese handled the paperwork.",
+    "self": "{victim} told a Canada goose to fuck off. It brought the family."
+  },
+  {
+    "tokenId": 2722,
+    "name": "round-tumbleweed.webp",
+    "description": "Squig #2722. A purple sheriff gets rolled up in a tumbleweed.",
+    "kill": "{killer} rolled {victim} into a tumbleweed and let the wind decide.",
+    "self": "{victim} tried to arrest a tumbleweed. It's still on the run."
+  },
+  {
+    "tokenId": 3566,
+    "name": "round-meatball.webp",
+    "description": "Squig #3566. A pot-hatted elf flees a meatball the size of a boulder.",
+    "kill": "{killer} sent a one-ton meatball down the spaghetti slide after {victim}.",
+    "self": "{victim} asked for one large meatball. Should've specified a maximum."
+  },
+  {
+    "tokenId": 1074,
+    "name": "round-treadmill.webp",
+    "description": "Squig #1074. A runner flies off a gym treadmill.",
+    "kill": "{killer} set the treadmill to highway speed. {victim} merged into a wall.",
+    "self": "{victim} thought the treadmill wanted their weight. It wanted a speed."
+  },
+  {
+    "tokenId": 3246,
+    "name": "round-rope.webp",
+    "description": "Squig #3246. A ninja dangles in a knot of grappling rope.",
+    "kill": "{killer} tied all the slack in the grappling line around {victim}. Beautiful bow.",
+    "self": "{victim} nailed the grappling hook shot. Tied every limb together on the dismount."
+  },
+  {
+    "tokenId": 2603,
+    "name": "round-bass.webp",
+    "description": "Squig #2603. A Squig in headphones flies away from a stack of speakers.",
+    "kill": "{killer} dropped the bass. They found {victim} three suburbs over.",
+    "self": "{victim} turned up the speakers because the headphones were on. Structural mistake."
+  },
+  {
+    "tokenId": 454,
+    "name": "round-magnet.webp",
+    "description": "Squig #454. A crane's giant magnet lifts a silver robot.",
+    "kill": "{killer} found the one thing {victim} couldn't resist. A scrapyard magnet.",
+    "self": "{victim} clocked in at the scrapyard. Magnet clocked them right back out."
+  },
+  {
+    "tokenId": 2531,
+    "name": "round-stretcher.webp",
+    "description": "Squig #2531. A nurse races downhill on a runaway stretcher.",
+    "kill": "{killer} let go of the stretcher at the top of the hill. {victim} beat the ambulance.",
+    "self": "{victim} rode a stretcher downhill to save on cab fare. Funeral was a bit more."
+  },
+  {
+    "tokenId": 661,
+    "name": "round-fizz.webp",
+    "description": "Squig #661. A zombie in a drink helmet rides a soda bottle into the sky.",
+    "kill": "{killer} shook the bottle under {victim} for twenty minutes and popped the cap.",
+    "self": "{victim} rode a bottle of pop into orbit. The deposit is still refundable."
+  },
+  {
+    "tokenId": 199,
+    "name": "round-burger.webp",
+    "description": "Squig #199. A fast food worker gets sandwiched in a giant cheeseburger.",
+    "kill": "{killer} added {victim} to the burger. Charged two bucks for the extra patty.",
+    "self": "{victim} hid under the bun. The customer had asked for everything."
+  },
+  {
+    "tokenId": 2581,
+    "name": "round-copies.webp",
+    "description": "Squig #2581. An office worker disappears under a copier's paper storm.",
+    "kill": "{killer} printed the entire Discord history at the desk of {victim}. Buried by page 12.",
+    "self": "{victim} hit print 400 times because nothing was happening. Then it happened."
+  },
+  {
+    "tokenId": 899,
+    "name": "round-falls.webp",
+    "description": "Squig #899. A lifeguard rides a duck float over a waterfall.",
+    "kill": "{killer} pushed {victim} over the falls on a rubber duck. The duck made it.",
+    "self": "{victim} took a pool float over Niagara. The duck is available at lost and found."
+  },
+  {
+    "tokenId": 1956,
+    "name": "round-vault.webp",
+    "description": "Squig #1956. A fur-clad Squig sinks into a vault full of gold.",
+    "kill": "{killer} gave {victim} a gold chain heavy enough to sink through the vault floor.",
+    "self": "{victim} went swimming in gold coins. Cartoons have a lot to answer for."
+  },
+  {
+    "tokenId": 894,
+    "name": "round-truck.webp",
+    "description": "Squig #894. A blond elf runs from a speeding ice cream truck.",
+    "kill": "{killer} chased {victim} down in an ice cream truck. Played the jingle the entire time.",
+    "self": "{victim} tried to flag down an ice cream truck by standing in front of it."
+  },
+  {
+    "tokenId": 1678,
+    "name": "round-tire.webp",
+    "description": "Squig #1678. A purple mechanic clings to a runaway tractor tire.",
+    "kill": "{killer} rolled {victim} down the hill in a tractor tire. Great tread. Terrible brakes.",
+    "self": "{victim} tried to stop a runaway tractor tire. It picked up a passenger."
+  },
+  {
+    "tokenId": 1365,
+    "name": "round-hive.webp",
+    "description": "Squig #1365. Bees swarm a Squig wearing a flower crown.",
+    "kill": "{killer} shook the hive over {victim}. The flower crown didn't help.",
+    "self": "{victim} wore a flower crown to a beehive inspection. Got pollinated to death."
+  },
+  {
+    "tokenId": 2882,
+    "name": "round-ropes.webp",
+    "description": "Squig #2882. A belted champion rebounds off the wrestling ropes.",
+    "kill": "{killer} used the ring ropes to launch {victim} into the cheap seats.",
+    "self": "{victim} bounced off the ropes. Missed the ring on the way back."
+  },
+  {
+    "tokenId": 3973,
+    "name": "round-wrecking.webp",
+    "description": "Squig #3973. A hard-hatted elf rides a wrecking ball into a brick wall.",
+    "kill": "{killer} swung {victim} into a brick wall. The wrecking ball got a small dent.",
+    "self": "{victim} rode a wrecking ball for the video. The wall refused a second take."
+  },
+  {
+    "tokenId": 4361,
+    "name": "round-donut.webp",
+    "description": "Squig #4361. An elf with donut earrings sprints ahead of a rolling pink donut.",
+    "kill": "{killer} rolled the bakery sign over {victim}. Death by a dozen feet of donut.",
+    "self": "{victim} chased a runaway donut down a hill. It bounced off a truck and came back."
+  },
+  {
+    "tokenId": 1904,
+    "name": "round-lights.webp",
+    "description": "Squig #1904. A green-capped elf hangs upside down in a tangle of holiday lights.",
+    "kill": "{killer} wired {victim} into the Christmas lights. Whole block voted for that house.",
+    "self": "{victim} put up the lights alone. The pigeon is now in charge of getting them down."
+  },
+  {
+    "tokenId": 3111,
+    "name": "round-cinema.webp",
+    "description": "Squig #3111. A tentacle reaches out of the cinema screen for a Squig in a gold visor.",
+    "kill": "{killer} bought {victim} a front-row ticket to the tentacle movie. Full contact screening.",
+    "self": "{victim} paid extra for the immersive screening. The monster reached out and collected."
+  },
+  {
+    "tokenId": 1,
+    "name": "round-hydrant.webp",
+    "description": "Squig #1. A pink amphibian rides a jet of water above a broken hydrant.",
+    "kill": "{killer} opened a hydrant under {victim}. Air traffic control lost them at 9,000 feet.",
+    "self": "{victim} sat on a leaky hydrant. Briefly became the tallest thing in Ugly City."
+  },
+  {
+    "tokenId": 978,
+    "name": "round-soft-serve.webp",
+    "description": "Squig #978. A cone-headed elf disappears in a flood of soft serve.",
+    "kill": "{killer} held the lever down until {victim} was 90% French vanilla.",
+    "self": "{victim} crawled under a soft serve machine. First time it's worked all year."
+  },
+  {
+    "tokenId": 1481,
+    "name": "round-heavy-bag.webp",
+    "description": "Squig #1481. A red boxer gets hit back by a swinging punching bag.",
+    "kill": "{killer} swung the heavy bag straight into {victim}. The bag won by knockout.",
+    "self": "{victim} turned away to celebrate. The punching bag swung back."
+  },
+  {
+    "tokenId": 609,
+    "name": "round-snowball.webp",
+    "description": "Squig #609. A skier races a snowball down the mountain.",
+    "kill": "{killer} started a snowball at the summit. It picked up {victim} about halfway down.",
+    "self": "{victim} tried to outrun a snowball on rental skis. Should've paid for the insurance."
+  },
+  {
+    "tokenId": 3465,
+    "name": "round-balloons.webp",
+    "description": "Squig #3465. A bow-wearing elf floats away with a bunch of heart balloons.",
+    "kill": "{killer} tied a few hundred balloons to {victim}. Love was in the air. Briefly.",
+    "self": "{victim} asked for enough helium to feel something. Currently over Lake Ontario."
+  },
+  {
+    "tokenId": 3351,
+    "name": "round-halfpipe.webp",
+    "description": "Squig #3351. A skateboarder soars over a ramp full of snapping crocodiles.",
+    "kill": "{killer} filled the halfpipe with crocodiles. {victim} landed a sick 360 in one.",
+    "self": "{victim} tried to ollie the crocodile pit. The judges gave it a death roll."
+  },
+  {
+    "tokenId": 519,
+    "name": "round-pancakes.webp",
+    "description": "Squig #519. A championship belt and its owner get flipped onto a pancake stack.",
+    "kill": "{killer} flipped {victim} onto the short stack. The belt was a bitch to chew.",
+    "self": "{victim} fell asleep on the griddle. Woke up just in time for the flip."
+  },
+  {
+    "tokenId": 2125,
+    "name": "round-chair.webp",
+    "description": "Squig #2125. A Squig races downhill on a runaway office chair.",
+    "kill": "{killer} gave {victim} a little push in the office chair. All downhill from HR.",
+    "self": "{victim} took an office chair down the hill. The swivel kicked in at 80."
+  },
+  {
+    "tokenId": 15,
+    "name": "round-catch.webp",
+    "description": "Squig #15. A gold angler hooks a huge purple fish at the pier.",
+    "kill": "{killer} used {victim} as bait. That bass is going to tell this story for years.",
+    "self": "{victim} caught a fish so big it took the whole damn fisherman home."
+  },
+  {
+    "tokenId": 1464,
+    "name": "round-carwash.webp",
+    "description": "Squig #1464. An elf with an umbrella is caught in car wash brushes.",
+    "kill": "{killer} sent {victim} through the car wash on foot. Paid extra for the wax.",
+    "self": "{victim} tried to walk through the car wash. Brought an umbrella, bless their heart."
+  },
+  {
+    "tokenId": 8,
+    "name": "round-grapes.webp",
+    "description": "Squig #8. A flower-crowned elf spins down a grape whirlpool.",
+    "kill": "{killer} tossed {victim} into the grape press. Notes of panic and a shitty finish.",
+    "self": "{victim} went grape stomping at a fully automated winery."
+  },
+  {
+    "tokenId": 3290,
+    "name": "round-two-ply.webp",
+    "description": "Squig #3290. An amphibian tumbles down the stairs in a trail of toilet paper.",
+    "kill": "{killer} stepped on the toilet paper as {victim} took the stairs. Unravelled fast.",
+    "self": "{victim} tripped on their own toilet paper. Two ply, three flights."
+  },
+  {
+    "tokenId": 2286,
+    "name": "round-pinata.webp",
+    "description": "Squig #2286. A sombrero-wearing Squig clings to a candy-spilling piñata.",
+    "kill": "{killer} tied {victim} to the piñata and handed the birthday kid a second bat.",
+    "self": "{victim} climbed onto the piñata to get the good candy. Big mistake."
+  },
+  {
+    "tokenId": 3871,
+    "name": "round-halo.webp",
+    "description": "Squig #3871. A halo-wearing ninja dives back to the city as the gates of heaven close.",
+    "kill": "{killer} booked {victim} a one-way flight to the pearly gates.",
+    "self": "{victim} tried to land on a cloud. A halo is a lousy parachute.",
+    "revive": "Heaven lasted eleven seconds for {victim}. The gates are locked from the inside now."
+  },
+  {
+    "tokenId": 319,
+    "name": "round-ducks.webp",
+    "description": "Squig #319. A duck-billed elf pops up in a tub full of rubber ducks.",
+    "kill": "{killer} buried {victim} in bath toys. The ducks saw everything.",
+    "self": "{victim} ordered a bathtub full of ducks and forgot to leave space to breathe.",
+    "revive": "One rubber duck squeaked back. {victim} just resurfaced in the tub."
+  },
+  {
+    "tokenId": 2280,
+    "name": "round-magic.webp",
+    "description": "Squig #2280. A bunny-eared elf pops out of a magician's hat.",
+    "kill": "{killer} made {victim} disappear into a top hat. That was the entire act.",
+    "self": "{victim} tried the disappearing trick before learning the second half.",
+    "revive": "The magician promised a rabbit and pulled out {victim}. Nobody clapped."
+  },
+  {
+    "tokenId": 2491,
+    "name": "round-whale.webp",
+    "description": "Squig #2491. A whale blasts a drenched sailor onto the pier.",
+    "kill": "{killer} parked {victim} on a whale's blowhole. The pier took the impact.",
+    "self": "{victim} leaned over a blowhole to see how it worked. Excellent demonstration.",
+    "revive": "A whale sneezed {victim} back onto the pier. Wet, alive and deeply offended."
+  },
+  {
+    "tokenId": 12,
+    "name": "round-coffin.webp",
+    "description": "Squig #12. A green Squig punches through the lid of a coffin.",
+    "kill": "{killer} shut the coffin on {victim}. The warranty outlasted them by six minutes.",
+    "self": "{victim} tested a self-locking coffin from the inside. Five stars for the lock.",
+    "revive": "{victim} punched through the coffin when they heard what the family paid for it."
+  },
+  {
+    "tokenId": 6,
+    "name": "round-shovel.webp",
+    "description": "Squig #6. A Mountie climbs out of a grave with a shovel.",
+    "kill": "{killer} handed {victim} a shovel and a six-foot head start in the wrong direction.",
+    "self": "{victim} dug a hiding spot in a cemetery. The night shift filled it in.",
+    "revive": "Someone buried {victim} with a shovel. Rookie mistake. They're back."
+  },
+  {
+    "tokenId": 556,
+    "name": "round-fetch.webp",
+    "description": "Squig #556. A golden retriever licks a green Squig awake.",
+    "kill": "{killer} smeared peanut butter on {victim} and whistled for a 200-pound retriever.",
+    "self": "{victim} asked for a kiss from a retriever the size of a horse. Got 8,000.",
+    "revive": "The dog kept licking {victim} until they woke up. Walk time is non-negotiable."
+  },
+  {
+    "tokenId": 1594,
+    "name": "round-clone.webp",
+    "description": "Squig #1594. A gold Squig emerges from a lab tank dripping green slime.",
+    "kill": "{killer} set the cloning tank to rinse. {victim} went down the drain.",
+    "self": "{victim} stepped into the clone tank during the cleaning cycle.",
+    "revive": "Ugly Labs grew a fresh {victim} in a tank. Same terrible judgement, new knees."
+  },
+  {
+    "tokenId": 2908,
+    "name": "round-coffee.webp",
+    "description": "Squig #2908. A Squig sits up in a hospital bed holding a steaming coffee.",
+    "kill": "{killer} swapped the life support for a coffee maker. {victim} brewed a lovely dark roast.",
+    "self": "{victim} replaced a blood transfusion with a triple espresso. Bit much.",
+    "revive": "One sip of gas station coffee restarted the heart of {victim}. Also stripped the mug."
+  },
+  {
+    "tokenId": 170,
+    "name": "round-heart.webp",
+    "description": "Squig #170. A masked thief makes off with a glowing extra life from a bank vault.",
+    "kill": "{killer} put a tracker in the stolen heart. {victim} made it six feet from the vault.",
+    "self": "{victim} stole an extra life from the bank. Overdraft fees took both.",
+    "revive": "{victim} robbed the bank for one extra life. Left $4 million on the floor."
+  },
+  {
+    "tokenId": 658,
+    "name": "round-wreath.webp",
+    "description": "Squig #658. A green zombie climbs through a floral wreath at a funeral.",
+    "kill": "{killer} dropped a funeral wreath on {victim}. Nice of them to bring flowers.",
+    "self": "{victim} tried to wear a funeral wreath. Turned out to be a perfect fit.",
+    "revive": "{victim} sneezed through the funeral flowers. First sign of life all service."
+  },
+  {
+    "tokenId": 3479,
+    "name": "round-fish.webp",
+    "description": "Squig #3479. A purple pirate climbs out of the mouth of a giant fish.",
+    "kill": "{killer} fed {victim} to a giant fish. The pirate hat went down sideways.",
+    "self": "{victim} looked inside a fish for buried treasure. The jaws closed early.",
+    "revive": "That giant fish spat {victim} out alive. Even bottom feeders have standards."
+  },
+  {
+    "tokenId": 3,
+    "name": "round-jailbreak.webp",
+    "description": "Squig #3. A striped prisoner bursts through the brick wall of the afterlife.",
+    "kill": "{killer} bricked up the prison exit. {victim} found out at full sprint.",
+    "self": "{victim} tried to run through a brick wall. The first three bricks gave them hope.",
+    "revive": "{victim} broke out of the afterlife through a single layer of cheap brick."
+  },
+  {
+    "tokenId": 2373,
+    "name": "round-lightning.webp",
+    "description": "Squig #2373. A bolt of lightning lights up a rainbow umbrella hat.",
+    "kill": "{killer} sent {victim} onto the roof in a lightning rod disguised as a hat.",
+    "self": "{victim} wore an umbrella hat in a thunderstorm. Briefly lit up Ugly City.",
+    "revive": "Lightning hit the umbrella hat and jump-started {victim}. Hair looks fantastic."
+  },
+  {
+    "tokenId": 2092,
+    "name": "round-portal.webp",
+    "description": "Squig #2092. A white-haired elf tumbles through a green portal.",
+    "kill": "{killer} opened a portal under {victim} and closed it a little early.",
+    "self": "{victim} went portal hopping. The last one had a brick wall behind it.",
+    "revive": "The portal spat {victim} back into Ugly City. Turns out there's a return policy."
+  },
+  {
+    "tokenId": 1611,
+    "name": "round-flush.webp",
+    "description": "Squig #1611. A toilet-paper-crowned elf rises out of a glowing toilet bowl.",
+    "kill": "{killer} flushed {victim} into the sewer. The plumber charges double on Purge night.",
+    "self": "{victim} went after a dropped phone. Automatic flush kicked in.",
+    "revive": "{victim} crawled back up through the toilet. Nobody's asking for a hug."
+  },
+  {
+    "tokenId": 2789,
+    "name": "round-alarm.webp",
+    "description": "Squig #2789. A startled patient sits up as an alarm clock rings on their chest.",
+    "kill": "{killer} set the alarm on {victim} to go off a minute after life support did.",
+    "self": "{victim} hit snooze on the ambulance ride and missed the last exit.",
+    "revive": "The alarm went off and {victim} sat up in the ambulance. Fear of being late for work."
+  },
+  {
+    "tokenId": 2038,
+    "name": "round-phoenix.webp",
+    "description": "Squig #2038. A cowboy rides a fiery phoenix out of the ashes.",
+    "kill": "{killer} put {victim} on a phoenix with a saddle made of wax.",
+    "self": "{victim} tried to ride a phoenix in polyester pants.",
+    "revive": "{victim} hitched a ride out of the ashes on a phoenix. Hell of a way to dodge cremation."
+  },
+  {
+    "tokenId": 1012,
+    "name": "round-continue.webp",
+    "description": "Squig #1012. A masked gamer emerges from an arcade screen with a glowing heart.",
+    "kill": "{killer} unplugged the arcade cabinet halfway through the escape of {victim}.",
+    "self": "{victim} fed their last quarter to the wrong machine. Game over.",
+    "revive": "Somebody left a quarter in the arcade cabinet. {victim} hit continue."
+  },
+  {
+    "tokenId": 2571,
+    "name": "round-thaw.webp",
+    "description": "Squig #2571. A purple Squig in a yellow coat thaws under a red heat lamp.",
+    "kill": "{killer} froze {victim} into a block of ice. The fries got the last heat lamp.",
+    "self": "{victim} trusted the temperature rating on a discount puffer jacket.",
+    "revive": "The chip truck thawed out {victim} under the heat lamp. Still cold in the middle."
+  },
+  {
+    "tokenId": 1637,
+    "name": "round-windmill.webp",
+    "description": "Squig #1637. A golfer stands in the path of a windmill on a mini golf course.",
+    "kill": "{killer} sped up the windmill as {victim} went to get the ball. Hole in one.",
+    "self": "{victim} tried to time the windmill on hole six. Landed on twelve."
+  },
+  {
+    "tokenId": 235,
+    "name": "round-plungers.webp",
+    "description": "Squig #235. A duck-billed elf dodges a volley of plungers.",
+    "kill": "{killer} fired the whole plumbing aisle at {victim}. One plunger finally stuck.",
+    "self": "{victim} pulled one plunger off the wall. The rest took that personally."
+  },
+  {
+    "tokenId": 225,
+    "name": "round-sprinkler.webp",
+    "description": "Squig #225. A fire sprinkler drenches an elf with a flame on their head.",
+    "kill": "{killer} parked {victim} under the sprinkler and put out their last little flame.",
+    "self": "{victim} tested the sprinkler with their own head. Fire inspection passed."
+  },
+  {
+    "tokenId": 86,
+    "name": "round-reel.webp",
+    "description": "Squig #86. A moviegoer races a rolling film reel down the aisle.",
+    "kill": "{killer} rolled the director's cut over {victim}. Four hours of unnecessary suffering.",
+    "self": "{victim} tried to outrun a six-foot film reel. Got caught in the credits."
+  },
+  {
+    "tokenId": 1098,
+    "name": "round-vr.webp",
+    "description": "Squig #1098. A headset-wearing zombie walks off a rooftop.",
+    "kill": "{killer} loaded a virtual bridge for {victim}. The gap between the roofs was real.",
+    "self": "{victim} played VR on the roof and stepped out of the play area."
+  },
+  {
+    "tokenId": 1510,
+    "name": "round-cactus.webp",
+    "description": "Squig #1510. A tracksuit-wearing Squig gets stuck in a giant cactus.",
+    "kill": "{killer} pushed {victim} into a cactus. A thousand tiny high fives.",
+    "self": "{victim} tried to hug a cactus. It held on longer than expected."
+  },
+  {
+    "tokenId": 398,
+    "name": "round-propeller.webp",
+    "description": "Squig #398. A purple elf takes flight thanks to a propeller cap.",
+    "kill": "{killer} fitted the propeller cap on {victim} with a boat motor. Cleared the skyline.",
+    "self": "{victim} upgraded the propeller hat. No one thought to add landing gear."
+  },
+  {
+    "tokenId": 3599,
+    "name": "round-trike.webp",
+    "description": "Squig #3599. A tiny tricycle sails through a flaming hoop.",
+    "kill": "{killer} swapped the stunt bike for a tricycle. {victim} pedalled like hell.",
+    "self": "{victim} attempted a flaming hoop on a tricycle. The tassels went first."
+  },
+  {
+    "tokenId": 892,
+    "name": "round-subway.webp",
+    "description": "Squig #892. A purple hat catches between subway doors.",
+    "kill": "{killer} closed the subway doors on the hat of {victim}. Next stop, the tunnel wall.",
+    "self": "{victim} got their hat stuck in the subway doors. Chose to go with the hat."
+  },
+  {
+    "tokenId": 32,
+    "name": "round-ketchup.webp",
+    "description": "Squig #32. An elf in a red visor is swamped with ketchup.",
+    "kill": "{killer} pressurized the ketchup bottle. {victim} painted the entire restaurant red.",
+    "self": "{victim} hit the bottom of the ketchup bottle once too often. Sauce everywhere."
+  },
+  {
+    "tokenId": 781,
+    "name": "round-zamboni.webp",
+    "description": "Squig #781. A helmeted elf tries to outrun an ice resurfacer.",
+    "kill": "{killer} ran over {victim} with the Zamboni. Plenty of time to think about it.",
+    "self": "{victim} challenged a Zamboni to a race in sneakers. Smoothest ice all season."
+  },
+  {
+    "tokenId": 20,
+    "name": "round-luggage.webp",
+    "description": "Squig #20. A bellhop disappears under a mountain of luggage.",
+    "kill": "{killer} dropped a busload of luggage on {victim}. Tipped a buck.",
+    "self": "{victim} insisted they could take all the bags in one trip. Technically correct."
+  },
+  {
+    "tokenId": 331,
+    "name": "round-snowglobe.webp",
+    "description": "Squig #331. A Squig in a yellow sunhat is caught inside a snow globe.",
+    "kill": "{killer} shook the snow globe until {victim} stopped waving.",
+    "self": "{victim} hid in a snow globe. Some little shit wanted a blizzard."
+  },
+  {
+    "tokenId": 855,
+    "name": "round-waterslide.webp",
+    "description": "Squig #855. A swimmer flies off the end of a waterslide above the city.",
+    "kill": "{killer} removed the last bend in the waterslide. {victim} hit the parking lot.",
+    "self": "{victim} waxed the waterslide for speed. Cleared the entire water park."
+  },
+  {
+    "tokenId": 715,
+    "name": "round-fan.webp",
+    "description": "Squig #715. A purple elf's mullet catches in the blades of a desk fan.",
+    "kill": "{killer} switched on the fan behind {victim}. The mullet pulled the rest along.",
+    "self": "{victim} tried to get a windswept look. The fan kept the mullet."
+  },
+  {
+    "tokenId": 49,
+    "name": "round-cats.webp",
+    "description": "Squig #49. A flame-shirted Squig disappears under a pile of cats.",
+    "kill": "{killer} rubbed catnip on {victim} and opened the shelter doors.",
+    "self": "{victim} called “pspsps” in the wrong alley. All nine lives belonged to the cats."
+  },
+  {
+    "tokenId": 1151,
+    "name": "round-bumper.webp",
+    "description": "Squig #1151. A visor-wearing driver crashes a bumper car into a bakery.",
+    "kill": "{killer} bumped {victim} right through a bakery window. Bread everywhere.",
+    "self": "{victim} took a bumper car onto the street. Parked it in a bakery at 90."
+  },
+  {
+    "tokenId": 344,
+    "name": "round-honey.webp",
+    "description": "Squig #344. A bear-hatted Squig steals honey in front of an angry grizzly.",
+    "kill": "{killer} planted the honey pot on {victim}. The bear recognized the hat.",
+    "self": "{victim} ate the bear's honey while wearing its cousin. Pretty short conversation."
+  },
+  {
+    "tokenId": 190,
+    "name": "round-sushi.webp",
+    "description": "Squig #190. A straw-hatted Squig goes under a flood of conveyor-belt sushi.",
+    "kill": "{killer} cranked the sushi belt up to 80. {victim} got rolled with the salmon.",
+    "self": "{victim} climbed onto the sushi belt to reach the good stuff. Came back in six pieces."
+  },
+  {
+    "tokenId": 1706,
+    "name": "round-disco.webp",
+    "description": "Squig #1706. A blond elf swings through a wall on a giant disco ball.",
+    "kill": "{killer} cut the chain while {victim} was riding the disco ball. Last dance.",
+    "self": "{victim} rode a disco ball through a load-bearing wall. Brought the house down."
+  }
+]
